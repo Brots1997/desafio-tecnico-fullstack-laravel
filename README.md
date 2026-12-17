@@ -281,7 +281,7 @@ Utilize o botão **Fork**, no GitHub, para criar uma cópia deste repositório e
 ### Passo 2 — Clone seu fork
 
 ```bash
-git clone https://github.com/SEU-USUARIO/NOME-DO-REPOSITORIO.git
+git clone https://github.com/domingossantos/desafio-tecnico-fullstack-laravel
 cd NOME-DO-REPOSITORIO
 ```
 
