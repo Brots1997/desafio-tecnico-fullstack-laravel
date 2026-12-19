@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Repositories\Implementation;
+
+use App\DTOs\ReimbursementDTO;
+use App\Models\ReimbursementRequest;
+use App\Repositories\Contracts\ReimbursementRepositoryInterface;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
+
+class ReimbursementRepository implements ReimbursementRepositoryInterface
+{
+    private ReimbursementRequest $model;
+    public function __construct(ReimbursementRequest $model){
+        $this->model = $model;
+    }
+
+    public function list(ReimbursementDTO $reimbursementDTO): Collection|LengthAwarePaginator
+    {
+        $query = $this->model->
+            when($reimbursementDTO->user_id, function ($query) use ($reimbursementDTO) {
+                $query->where('user_id', $reimbursementDTO->user_id);
+            })
+            ->when($reimbursementDTO->department_id, function ($query) use ($reimbursementDTO) {
+                $query->where('department_id', $reimbursementDTO->department_id);
+            })
+            ->when($reimbursementDTO->created_at, function ($query) use ($reimbursementDTO) {
+                $query->whereBetween('created_at', $reimbursementDTO->created_at);
+            })
+            ->when($reimbursementDTO->updated_at, function ($query) use ($reimbursementDTO) {
+                $query->whereBetween('updated_at', $reimbursementDTO->updated_at);
+            });
+
+        return is_int($reimbursementDTO->perPage)
+            ? $query->paginate($reimbursementDTO->perPage)
+            : $query->get();
+    }
+
+    public function findById(int $id): ReimbursementRequest
+    {
+        return $this->model->findOrFail($id);
+    }
+
+    public function create(ReimbursementDTO $reimbursementDTO): ReimbursementRequest
+    {
+        return $this->model->create($reimbursementDTO->toArray());
+    }
+
+    public function update(ReimbursementDTO $reimbursementDTO, ReimbursementRequest $reimbursementRequest): ReimbursementRequest
+    {
+        foreach ($reimbursementDTO->toArray() as $dbCol => $value) {
+            if ($value === null) {
+                continue; // campo não enviado: mantém o valor atual
+            }
+            $reimbursementRequest->{$dbCol} = $value;
+        }
+
+        $reimbursementRequest->save();
+        return $reimbursementRequest;
+    }
+
+    public function delete(ReimbursementRequest $reimbursementRequest): void
+    {
+        $reimbursementRequest->delete();
+    }
+}
