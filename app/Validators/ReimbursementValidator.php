@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Validator;
 class ReimbursementValidator
 {
     private array $rules;
+    private array $messages = [];
     public function __construct(){
         $this->rules[CrudRules::GET->value] = [
             'user_id' => 'sometimes|integer|exists:users,id',
@@ -30,22 +31,33 @@ class ReimbursementValidator
         ];
 
         $this->rules[CrudRules::PUT->value] = [
-            'user_id' => 'sometimes|integer|exists:users,id',
             'department_id' => 'sometimes|integer|exists:departments,id',
             'justification' => 'sometimes|string',
-            'status' => 'sometimes|string|in:draft,pending,processing,processed,failed',
-            'total_requested' => 'sometimes|numeric|min:0|decimal:0,2',
-            'total_approved' => 'sometimes|numeric|min:0|decimal:0,2',
-            'total_rejected' => 'sometimes|numeric|min:0|decimal:0,2',
-            'approved_count' => 'sometimes|integer|min:0',
-            'rejected_count' => 'sometimes|integer|min:0',
-            'processed_at' => 'sometimes|date',
+            // Dono, situação e resultado da análise são definidos só pelo sistema (envio e Job).
+            'user_id' => 'prohibited',
+            'status' => 'prohibited',
+            'total_requested' => 'prohibited',
+            'total_approved' => 'prohibited',
+            'total_rejected' => 'prohibited',
+            'approved_count' => 'prohibited',
+            'rejected_count' => 'prohibited',
+            'processed_at' => 'prohibited',
+        ];
+
+        $this->messages = [
+            'user_id.prohibited' => 'A solicitação não pode ser transferida para outro usuário.',
+            '*.prohibited' => 'Situação e resultado da análise não podem ser alterados manualmente.',
         ];
     }
 
     public function validate(CrudRules $rules, ReimbursementDTO $DTO): array{
-        $data = array_filter($DTO->toArray(), fn ($value) => $value !== null);
+        $fields = $DTO->toArray();
+        if ($rules === CrudRules::GET) {
+            // filtros de listagem que não fazem parte do toArray() (usado em create/update)
+            $fields += ['created_at' => $DTO->created_at, 'updated_at' => $DTO->updated_at, 'perPage' => $DTO->perPage];
+        }
+        $data = array_filter($fields, fn ($value) => $value !== null);
 
-        return Validator::make($data, $this->rules[$rules->value])->validate();
+        return Validator::make($data, $this->rules[$rules->value], $this->messages)->validate();
     }
 }

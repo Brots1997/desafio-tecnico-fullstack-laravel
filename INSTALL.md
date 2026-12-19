@@ -92,7 +92,7 @@ Configuração do Job (`app/Jobs/ProcessReimbursementJob.php`): 3 tentativas, in
 
 ## Endpoints (JSON, sessão autenticada)
 
-Todos exigem login (Breeze, em `/login`). Principais:
+Todos exigem login (Breeze, em `/login`; o cadastro em `/register` pede nome, e-mail, **CPF** e senha). `perPage` (1 a 100) pagina a listagem; sem ele devolve tudo. Valor de tipo errado em filtro ou corpo responde 422. Principais:
 
 | Método | Rota | O que faz |
 |---|---|---|
@@ -102,7 +102,7 @@ Todos exigem login (Breeze, em `/login`). Principais:
 | POST | `/reimbursements/{id}/reprocess` | reprocessa uma solicitação com falha (202) |
 | GET/POST | `/expenses` | lista (`reimbursement_request_id`) / cria despesa |
 | GET/PUT/DELETE | `/expenses/{id}` | consulta / edita / exclui (só em rascunho) |
-| CRUD | `/departments`, `/users` | cadastros |
+| CRUD | `/departments`, `/users` | cadastros. Usuário exige `password` (mín. 8) e `cpf` válido; o CPF é gravado só com dígitos e **nunca é devolvido** nas respostas. Cada usuário só acessa o próprio cadastro (403 nos demais) |
 
 Status: `draft` → `pending` → `processing` → `processed` ou `failed`.
 Solicitação de outro usuário responde 404; alterar algo já enviado responde 409.

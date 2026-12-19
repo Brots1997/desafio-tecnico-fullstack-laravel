@@ -34,8 +34,8 @@ class UserRepository implements UserRepositoryInterface
                 $query->whereBetween('updated_at', $userDTO->updated_at);
             });
 
-        return is_int($userDTO->perPage)
-            ? $query->paginate($userDTO->perPage)
+        return is_numeric($userDTO->perPage)
+            ? $query->paginate((int) $userDTO->perPage)
             : $query->get();
     }
 

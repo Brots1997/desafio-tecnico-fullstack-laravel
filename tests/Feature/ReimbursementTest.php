@@ -17,7 +17,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class ReimbursementTest extends TestCase
@@ -253,8 +253,8 @@ class ReimbursementTest extends TestCase
             try {
                 $service->update(ReimbursementDTO::fromArray($data), $id);
                 $this->fail('A alteração deveria ter sido recusada.');
-            } catch (HttpException $e) {
-                $this->assertSame(422, $e->getStatusCode());
+            } catch (ValidationException) {
+                // recusado pelo validator (422)
             }
         }
 
@@ -375,6 +375,48 @@ class ReimbursementTest extends TestCase
         $this->assertDatabaseHas('reimbursement_requests', ['id' => $id, 'justification' => 'Viagem a trabalho']);
     }
 
+    // -------------------------------------------- respostas para a interface
+
+    public function test_criar_devolve_os_defaults_do_banco(): void
+    {
+        $this->postJson('/reimbursements', [])
+            ->assertCreated()
+            ->assertJsonPath('status', 'draft')
+            ->assertJsonPath('total_requested', '0.00');
+
+        $id = $this->createDraft();
+        $this->addExpense($id)->assertCreated()->assertJsonPath('status', 'pending');
+    }
+
+    public function test_detalhes_trazem_o_historico_de_tentativas_em_ordem(): void
+    {
+        Queue::fake();
+        $id = $this->submitted(['100.00']);
+        $this->getJson("/reimbursements/{$id}")->assertOk()->assertJsonPath('attempts', []);
+
+        $this->app->bind(ExpenseAnalyzer::class, fn () => new class extends ExpenseAnalyzer {
+            public function analyze(iterable $expenses, CarbonInterface $processedAt): array
+            {
+                throw new RuntimeException('erro técnico');
+            }
+        });
+        try {
+            (new ProcessReimbursementJob($id))->handle(app(ExpenseAnalyzer::class));
+        } catch (RuntimeException) {
+        }
+        $this->app->bind(ExpenseAnalyzer::class, fn () => new ExpenseAnalyzer());
+        $this->runJob($id);
+
+        $response = $this->getJson("/reimbursements/{$id}")->assertOk()
+            ->assertJsonCount(2, 'attempts')
+            ->assertJsonPath('attempts.0.attempt', 1)
+            ->assertJsonPath('attempts.0.status', 'failed')
+            ->assertJsonPath('attempts.0.error_message', 'erro técnico')
+            ->assertJsonPath('attempts.1.attempt', 2)
+            ->assertJsonPath('attempts.1.status', 'succeeded');
+        $this->assertNotNull($response->json('attempts.1.finished_at'));
+    }
+
     // -------------------------------------- falha técnica e reprocessamento
 
     public function test_falha_tecnica_registra_tentativas_e_permite_reprocessar(): void
@@ -425,7 +467,7 @@ class ReimbursementTest extends TestCase
         $this->assertSame(RequestStatus::PROCESSED, $request->status);
         $this->assertSame('100.00', $request->total_approved);
         $this->assertSame(4, $request->attempts()->count());
-        $this->assertSame(AttemptStatus::Succeeded, $request->attempts()->orderByDesc('attempt')->first()->status);
+        $this->assertSame(AttemptStatus::Succeeded, $request->attempts()->reorder('attempt', 'desc')->first()->status);
     }
 
     public function test_so_reprocessa_solicitacao_com_falha(): void

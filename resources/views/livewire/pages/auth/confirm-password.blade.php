@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
+use App\Validators\AuthValidator;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
@@ -14,17 +14,15 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function confirmPassword(): void
     {
-        $this->validate([
-            'password' => ['required', 'string'],
-        ]);
+        app(AuthValidator::class)->confirmPassword($this->only('password'));
 
         if (! Auth::guard('web')->validate([
             'email' => Auth::user()->email,
             'password' => $this->password,
         ])) {
-            throw ValidationException::withMessages([
-                'password' => __('auth.password'),
-            ]);
+            $this->addError('password', __('auth.password'));
+
+            return;
         }
 
         session(['auth.password_confirmed_at' => time()]);

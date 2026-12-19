@@ -38,7 +38,12 @@ class DepartmentValidator
 
     public function validate(CrudRules $rules, DepartmentDTO $DTO): array{
         // null no DTO = campo não enviado
-        $data = array_filter($DTO->toArray(), fn ($value) => $value !== null);
+        $fields = $DTO->toArray();
+        if ($rules === CrudRules::GET) {
+            // filtros de listagem que não fazem parte do toArray() (usado em create/update)
+            $fields += ['created_at' => $DTO->created_at, 'updated_at' => $DTO->updated_at, 'perPage' => $DTO->perPage];
+        }
+        $data = array_filter($fields, fn ($value) => $value !== null);
 
         return Validator::make($data, $this->rules[$rules->value])->validate();
     }

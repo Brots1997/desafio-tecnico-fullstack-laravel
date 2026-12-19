@@ -5,10 +5,10 @@ namespace App\DTOs;
 readonly class DepartmentDTO
 {
     public function __construct(
-        public ?string $name,
-        public ?array $created_at,
-        public ?array $updated_at,
-        public ?int $perPage
+        public mixed $name,
+        public mixed $created_at,
+        public mixed $updated_at,
+        public mixed $perPage
     ){}
 
     public static function fromArray(array $data): self{

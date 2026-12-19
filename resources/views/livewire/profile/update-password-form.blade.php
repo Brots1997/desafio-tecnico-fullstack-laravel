@@ -1,9 +1,8 @@
 <?php
 
+use App\Validators\AuthValidator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
-use Illuminate\Validation\ValidationException;
 use Livewire\Volt\Component;
 
 new class extends Component
@@ -17,22 +16,15 @@ new class extends Component
      */
     public function updatePassword(): void
     {
-        try {
-            $validated = $this->validate([
-                'current_password' => ['required', 'string', 'current_password'],
-                'password' => ['required', 'string', Password::defaults(), 'confirmed'],
-            ]);
-        } catch (ValidationException $e) {
-            $this->reset('current_password', 'password', 'password_confirmation');
+        // copia os valores e limpa os campos antes de validar: se falhar, a tela já está limpa
+        $input = $this->only('current_password', 'password', 'password_confirmation');
+        $this->reset('current_password', 'password', 'password_confirmation');
 
-            throw $e;
-        }
+        $validated = app(AuthValidator::class)->updatePassword($input);
 
         Auth::user()->update([
             'password' => Hash::make($validated['password']),
         ]);
-
-        $this->reset('current_password', 'password', 'password_confirmation');
 
         $this->dispatch('password-updated');
     }

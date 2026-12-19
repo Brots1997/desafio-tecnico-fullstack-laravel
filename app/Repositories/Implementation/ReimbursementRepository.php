@@ -24,6 +24,12 @@ class ReimbursementRepository implements ReimbursementRepositoryInterface
             ->when($reimbursementDTO->department_id, function ($query) use ($reimbursementDTO) {
                 $query->where('department_id', $reimbursementDTO->department_id);
             })
+            ->when($reimbursementDTO->status, function ($query) use ($reimbursementDTO) {
+                $query->where('status', $reimbursementDTO->status);
+            })
+            ->when($reimbursementDTO->processed_at, function ($query) use ($reimbursementDTO) {
+                $query->whereBetween('processed_at', $reimbursementDTO->processed_at);
+            })
             ->when($reimbursementDTO->created_at, function ($query) use ($reimbursementDTO) {
                 $query->whereBetween('created_at', $reimbursementDTO->created_at);
             })
@@ -31,8 +37,8 @@ class ReimbursementRepository implements ReimbursementRepositoryInterface
                 $query->whereBetween('updated_at', $reimbursementDTO->updated_at);
             });
 
-        return is_int($reimbursementDTO->perPage)
-            ? $query->paginate($reimbursementDTO->perPage)
+        return is_numeric($reimbursementDTO->perPage)
+            ? $query->paginate((int) $reimbursementDTO->perPage)
             : $query->get();
     }
 
@@ -43,7 +49,8 @@ class ReimbursementRepository implements ReimbursementRepositoryInterface
 
     public function create(ReimbursementDTO $reimbursementDTO): ReimbursementRequest
     {
-        return $this->model->create($reimbursementDTO->toArray());
+        // fresh(): devolve também os defaults do banco (status = draft, totais)
+        return $this->model->create($reimbursementDTO->toArray())->fresh();
     }
 
     public function update(ReimbursementDTO $reimbursementDTO, ReimbursementRequest $reimbursementRequest): ReimbursementRequest

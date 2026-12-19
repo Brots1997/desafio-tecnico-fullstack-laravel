@@ -28,8 +28,8 @@ class DepartmentRepository implements DepartmentRepositoryInterface
                 $query->whereBetween('updated_at', $departmentDTO->updated_at);
             });
 
-        return is_int($departmentDTO->perPage)
-            ? $query->paginate($departmentDTO->perPage)
+        return is_numeric($departmentDTO->perPage)
+            ? $query->paginate((int) $departmentDTO->perPage)
             : $query->get();
     }
 

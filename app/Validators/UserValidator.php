@@ -7,6 +7,7 @@ use App\Enums\Enums\CrudRules;
 use App\Rules\CpfRule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UserValidator
 {
@@ -29,13 +30,20 @@ class UserValidator
             'name' => 'required|string|max:255',
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')],
             'cpf' => ['required', 'string', new CpfRule, Rule::unique('users', 'cpf')],
+            'password' => ['required', 'string', Password::defaults()],
         ];
 
         $this->rules[CrudRules::PUT->value] = [
             'name' => 'sometimes|string|max:255',
             'email' => ['sometimes', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($ignoreId)],
             'cpf' => ['sometimes', 'string', new CpfRule, Rule::unique('users', 'cpf')->ignore($ignoreId)],
+            'password' => ['sometimes', 'string', Password::defaults()],
         ];
+    }
+
+    /** Regras do verbo informado (reaproveitadas pelo AuthValidator no cadastro). */
+    public function rules(CrudRules $rules): array{
+        return $this->rules[$rules->value];
     }
 
     /** Validator para edição: os unique ignoram o usuário de id $id. */
@@ -45,7 +53,12 @@ class UserValidator
 
     public function validate(CrudRules $rules, UserDTO $DTO): array{
         // null no DTO = campo não enviado
-        $data = array_filter($DTO->toArray(), fn ($value) => $value !== null);
+        $fields = $DTO->toArray();
+        if ($rules === CrudRules::GET) {
+            // filtros de listagem que não fazem parte do toArray() (usado em create/update)
+            $fields += ['created_at' => $DTO->created_at, 'updated_at' => $DTO->updated_at, 'perPage' => $DTO->perPage];
+        }
+        $data = array_filter($fields, fn ($value) => $value !== null);
 
         // remove a máscara do CPF (000.000.000-00 -> 00000000000)
         if (isset($data['cpf'])) {

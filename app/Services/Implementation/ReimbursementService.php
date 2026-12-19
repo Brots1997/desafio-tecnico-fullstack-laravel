@@ -47,26 +47,6 @@ class ReimbursementService implements ReimbursementServiceInterface
     {
         $reimbursement = $this->findEditableById($id);
 
-        // A solicitação não troca de dono.
-        abort_if(
-            $reimbursementDTO->user_id !== null && $reimbursementDTO->user_id !== $reimbursement->user_id,
-            422,
-            'A solicitação não pode ser transferida para outro usuário.'
-        );
-
-        // Situação e resultado da análise são definidos só pelo sistema (envio e Job).
-        abort_if(
-            $reimbursementDTO->status !== null
-                || $reimbursementDTO->total_requested !== null
-                || $reimbursementDTO->total_approved !== null
-                || $reimbursementDTO->total_rejected !== null
-                || $reimbursementDTO->approved_count !== null
-                || $reimbursementDTO->rejected_count !== null
-                || $reimbursementDTO->processed_at !== null,
-            422,
-            'Situação e resultado da análise não podem ser alterados manualmente.'
-        );
-
         $this->reimbursementValidator->validate(CrudRules::PUT, $reimbursementDTO);
         return $this->reimbursementRepository->update($reimbursementDTO, $reimbursement);
     }

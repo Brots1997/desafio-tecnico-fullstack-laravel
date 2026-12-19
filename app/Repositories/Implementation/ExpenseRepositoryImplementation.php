@@ -41,8 +41,8 @@ class ExpenseRepositoryImplementation implements ExpenseRepositoryInterface
                 $query->whereBetween('updated_at', $expenseDTO->updated_at);
             });
 
-        return is_int($expenseDTO->perPage)
-            ? $query->paginate($expenseDTO->perPage)
+        return is_numeric($expenseDTO->perPage)
+            ? $query->paginate((int) $expenseDTO->perPage)
             : $query->get();
     }
 
@@ -53,7 +53,7 @@ class ExpenseRepositoryImplementation implements ExpenseRepositoryInterface
 
     public function create(ExpenseDTO $expenseDTO): Expense
     {
-        return $this->expense->create($expenseDTO->toArray());
+        return $this->expense->create($expenseDTO->toArray())->fresh();
     }
 
     public function update(ExpenseDTO $expenseDTO, Expense $expense): Expense

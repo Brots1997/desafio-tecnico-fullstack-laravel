@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Forms\LoginForm;
+use App\Validators\AuthValidator;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -14,9 +15,14 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function login(): void
     {
-        $this->validate();
+        app(AuthValidator::class)->login($this->form->only('email', 'password', 'remember'));
 
-        $this->form->authenticate();
+        // credencial errada ou excesso de tentativas: mensagem no campo, sem lançar exceção
+        if ($error = $this->form->authenticate()) {
+            $this->addError('form.email', $error);
+
+            return;
+        }
 
         Session::regenerate();
 

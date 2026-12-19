@@ -44,6 +44,6 @@ class ReimbursementRequest extends Model
 
     public function attempts(): HasMany
     {
-        return $this->hasMany(ProcessingAttempt::class);
+        return $this->hasMany(ProcessingAttempt::class)->orderBy('attempt');
     }
 }

@@ -5,16 +5,16 @@ namespace App\DTOs;
 readonly class ExpenseDTO extends DTOUtils
 {
     public function __construct(
-        public ?int $reimbursement_request_id,
-        public ?string $category,
-        public ?string $description,
-        public null|array|string $expense_date,
-        public null|array|string $amount,
-        public ?string $receipt_number,
-        public ?string $notes,
-        public ?array $created_at,
-        public ?array $updated_at,
-        public ?int $perPage
+        public mixed $reimbursement_request_id,
+        public mixed $category,
+        public mixed $description,
+        public mixed $expense_date,
+        public mixed $amount,
+        public mixed $receipt_number,
+        public mixed $notes,
+        public mixed $created_at,
+        public mixed $updated_at,
+        public mixed $perPage
     ){}
 
     public static function fromArray(array $data): self{

@@ -24,6 +24,7 @@ class RegistrationTest extends TestCase
         $component = Volt::test('pages.auth.register')
             ->set('name', 'Test User')
             ->set('email', 'test@example.com')
+            ->set('cpf', '529.982.247-25')
             ->set('password', 'password')
             ->set('password_confirmation', 'password');
 

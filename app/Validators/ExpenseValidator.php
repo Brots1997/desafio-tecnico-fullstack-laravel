@@ -9,10 +9,11 @@ use Illuminate\Support\Facades\Validator;
 class ExpenseValidator
 {
     private array $rules;
+    private array $messages = [];
 
     public function __construct(){
         $this->rules[CrudRules::GET->value] = [
-            'reimbursement_request_id' => 'sometimes|integer|exists:reimbursement_requests,id',
+            'reimbursement_request_id' => 'required|integer|exists:reimbursement_requests,id',
             'category' => 'sometimes|string|max:100',
             'description' => 'sometimes|string|max:255',
             'receipt_number' => 'sometimes|string|max:100',
@@ -38,7 +39,8 @@ class ExpenseValidator
         ];
 
         $this->rules[CrudRules::PUT->value] = [
-            'reimbursement_request_id' => 'sometimes|integer|exists:reimbursement_requests,id',
+            // a despesa não troca de solicitação
+            'reimbursement_request_id' => 'prohibited',
             'category' => 'sometimes|string|max:100',
             'description' => 'sometimes|string|max:255',
             'expense_date' => 'sometimes|date',
@@ -46,12 +48,22 @@ class ExpenseValidator
             'receipt_number' => 'sometimes|string|max:100',
             'notes' => 'sometimes|nullable|string|max:1000',
         ];
+
+        $this->messages = [
+            'reimbursement_request_id.required' => 'reimbursement_request_id é obrigatório.',
+            'reimbursement_request_id.prohibited' => 'A despesa não pode ser movida para outra solicitação.',
+        ];
     }
 
     public function validate(CrudRules $rules, ExpenseDTO $DTO): array{
         // null no DTO = campo não enviado ('notes' é a exceção: opcional)
-        $data = array_filter($DTO->toArray(), fn ($value) => $value !== null);
+        $fields = $DTO->toArray();
+        if ($rules === CrudRules::GET) {
+            // filtros de listagem que não fazem parte do toArray() (usado em create/update)
+            $fields += ['created_at' => $DTO->created_at, 'updated_at' => $DTO->updated_at, 'perPage' => $DTO->perPage];
+        }
+        $data = array_filter($fields, fn ($value) => $value !== null);
 
-        return Validator::make($data, $this->rules[$rules->value])->validate();
+        return Validator::make($data, $this->rules[$rules->value], $this->messages)->validate();
     }
 }

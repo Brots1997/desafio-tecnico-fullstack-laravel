@@ -26,19 +26,17 @@ class ExpenseService implements ExpenseServiceInterface
 
     public function list(ExpenseDTO $expenseDTO): Collection|LengthAwarePaginator
     {
-        abort_if($expenseDTO->reimbursement_request_id === null, 422, 'reimbursement_request_id é obrigatório.');
-        $this->reimbursementService->findById($expenseDTO->reimbursement_request_id);
-
         $this->expenseValidator->validate(CrudRules::GET, $expenseDTO);
+        $this->reimbursementService->findById((int) $expenseDTO->reimbursement_request_id);
+
         return $this->expenseRepository->list($expenseDTO);
     }
 
     public function create(ExpenseDTO $expenseDTO): Expense
     {
-        abort_if($expenseDTO->reimbursement_request_id === null, 422, 'reimbursement_request_id é obrigatório.');
-        $this->authorizeEditable($expenseDTO->reimbursement_request_id);
-
         $this->expenseValidator->validate(CrudRules::POST, $expenseDTO);
+        $this->authorizeEditable((int) $expenseDTO->reimbursement_request_id);
+
         return $this->expenseRepository->create($expenseDTO);
     }
 
@@ -55,14 +53,6 @@ class ExpenseService implements ExpenseServiceInterface
     {
         $expense = $this->expenseRepository->findById($id);
         $this->authorizeEditable($expense->reimbursement_request_id);
-
-        // A despesa não troca de solicitação.
-        abort_if(
-            $expenseDTO->reimbursement_request_id !== null
-                && $expenseDTO->reimbursement_request_id !== $expense->reimbursement_request_id,
-            422,
-            'A despesa não pode ser movida para outra solicitação.'
-        );
 
         $this->expenseValidator->validate(CrudRules::PUT, $expenseDTO);
         return $this->expenseRepository->update($expenseDTO, $expense);

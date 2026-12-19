@@ -2,6 +2,7 @@
 
 namespace App\Services\Implementation;
 
+use Illuminate\Database\QueryException;
 use App\DTOs\DepartmentDTO;
 use App\Enums\Enums\CrudRules;
 use App\Models\Department;
@@ -47,6 +48,11 @@ class DepartmentService implements DepartmentServiceInterface
     public function delete(int $id): void
     {
         $department = $this->departmentRepository->findById($id);
-        $this->departmentRepository->delete($department);
+        try {
+            $this->departmentRepository->delete($department);
+        } catch (QueryException $e) {
+            // FK restrict: há solicitações usando este departamento
+            abort(409, "O departamento está em uso por solicitações e não pode ser excluído.");
+        }
     }
 }

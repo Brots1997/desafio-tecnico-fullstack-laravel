@@ -33,14 +33,14 @@ class UserController extends Controller
 
     public function create(Request $request): JsonResponse
     {
-        $dto = UserDTO::fromArray($request->only(['name', 'email', 'cpf']));
+        $dto = UserDTO::fromArray($request->only(['name', 'email', 'cpf', 'password']));
 
         return response()->json($this->userService->create($dto), 201);
     }
 
     public function update(int $id, Request $request): JsonResponse
     {
-        $dto = UserDTO::fromArray($request->only(['name', 'email', 'cpf']));
+        $dto = UserDTO::fromArray($request->only(['name', 'email', 'cpf', 'password']));
 
         return response()->json($this->userService->update($dto, $id));
     }

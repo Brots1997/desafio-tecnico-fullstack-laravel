@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Actions\Logout;
+use App\Validators\AuthValidator;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Volt\Component;
 
@@ -13,9 +14,7 @@ new class extends Component
      */
     public function deleteUser(Logout $logout): void
     {
-        $this->validate([
-            'password' => ['required', 'string', 'current_password'],
-        ]);
+        app(AuthValidator::class)->deleteAccount($this->only('password'));
 
         tap(Auth::user(), $logout(...))->delete();
 

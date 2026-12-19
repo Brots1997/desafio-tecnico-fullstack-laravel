@@ -5,19 +5,19 @@ namespace App\DTOs;
 readonly class ReimbursementDTO
 {
     public function __construct(
-        public ?int $user_id,
-        public ?int $department_id,
-        public ?string $justification,
-        public ?string $status,
-        public ?string $total_requested,
-        public ?string $total_approved,
-        public ?string $total_rejected,
-        public ?int $approved_count,
-        public ?int $rejected_count,
-        public null|array|string $processed_at,
-        public ?array $created_at,
-        public ?array $updated_at,
-        public ?int $perPage
+        public mixed $user_id,
+        public mixed $department_id,
+        public mixed $justification,
+        public mixed $status,
+        public mixed $total_requested,
+        public mixed $total_approved,
+        public mixed $total_rejected,
+        public mixed $approved_count,
+        public mixed $rejected_count,
+        public mixed $processed_at,
+        public mixed $created_at,
+        public mixed $updated_at,
+        public mixed $perPage
     ){}
 
     public static function fromArray(array $data): self{

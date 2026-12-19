@@ -40,7 +40,7 @@ class ReimbursementController extends Controller
      */
     public function show(int $id): JsonResponse
     {
-        return response()->json($this->reimbursementService->findById($id));
+        return response()->json($this->reimbursementService->findById($id)->load('attempts'));
     }
 
     /**
