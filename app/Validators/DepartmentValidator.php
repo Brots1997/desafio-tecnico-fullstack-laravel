@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 class DepartmentValidator
 {
     private array $rules;
+    private array $messages;
 
     /** @param int|null $ignoreId id do registro em edição (ignorado no unique do PUT) */
     public function __construct(?int $ignoreId = null){
@@ -29,6 +30,13 @@ class DepartmentValidator
         $this->rules[CrudRules::PUT->value] = [
             'name' => ['sometimes', 'string', 'max:255', Rule::unique('departments', 'name')->ignore($ignoreId)],
         ];
+
+        $this->messages = [
+            'name.required' => 'Informe o nome do departamento.',
+            'name.string' => 'O nome deve ser um texto.',
+            'name.max' => 'O nome deve ter no máximo 255 caracteres.',
+            'name.unique' => 'Já existe um departamento com esse nome.',
+        ];
     }
 
     /** Validator para edição: o unique ignora o departamento de id $id. */
@@ -45,6 +53,6 @@ class DepartmentValidator
         }
         $data = array_filter($fields, fn ($value) => $value !== null);
 
-        return Validator::make($data, $this->rules[$rules->value])->validate();
+        return Validator::make($data, $this->rules[$rules->value], $this->messages)->validate();
     }
 }

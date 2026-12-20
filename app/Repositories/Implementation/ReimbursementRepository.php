@@ -37,6 +37,8 @@ class ReimbursementRepository implements ReimbursementRepositoryInterface
                 $query->whereBetween('updated_at', $reimbursementDTO->updated_at);
             });
 
+        $query->latest('id'); // mais novas primeiro; ordem estável para paginar
+
         return is_numeric($reimbursementDTO->perPage)
             ? $query->paginate((int) $reimbursementDTO->perPage)
             : $query->get();

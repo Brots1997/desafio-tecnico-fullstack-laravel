@@ -13,8 +13,12 @@ Set-Location (Join-Path $PSScriptRoot '..')
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Error 'Docker não encontrado. Instale o Docker e tente de novo.'
 }
+$previous = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 docker info *> $null
-if ($LASTEXITCODE -ne 0) {
+$dockerUp = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $previous
+if (-not $dockerUp) {
     Write-Error 'O Docker está instalado mas não está rodando. Inicie o Docker Desktop.'
 }
 

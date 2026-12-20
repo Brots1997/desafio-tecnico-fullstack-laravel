@@ -417,6 +417,70 @@ class ReimbursementTest extends TestCase
         $this->assertNotNull($response->json('attempts.1.finished_at'));
     }
 
+    public function test_job_e_resolvido_pelo_container_como_no_worker(): void
+    {
+        $id = $this->createDraft();
+        $this->addExpense($id)->assertCreated();
+        $this->postJson("/reimbursements/{$id}/submit")->assertStatus(202);
+
+        // o worker não injeta a classe concreta: ele resolve as dependências do handle() pelo container
+        app()->call([new ProcessReimbursementJob($id), 'handle']);
+
+        $this->assertDatabaseHas('reimbursement_requests', ['id' => $id, 'status' => 'processed']);
+    }
+
+    // ----------------------------------------------- validação por etapa do wizard
+
+    public function test_etapa_1_exige_departamento_e_justificativa_salvos(): void
+    {
+        $id = $this->postJson('/reimbursements', [])->json('id');
+
+        $this->postJson("/reimbursements/{$id}/steps/1")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['department_id', 'justification']);
+
+        $this->putJson("/reimbursements/{$id}", ['department_id' => $this->department->id, 'justification' => 'Viagem'])->assertOk();
+        $this->postJson("/reimbursements/{$id}/steps/1")->assertOk();
+    }
+
+    public function test_etapa_2_exige_pelo_menos_uma_despesa_valida(): void
+    {
+        $id = $this->createDraft();
+
+        $this->postJson("/reimbursements/{$id}/steps/2")->assertStatus(422)->assertJsonValidationErrors(['expenses']);
+
+        $this->addExpense($id)->assertCreated();
+        $this->postJson("/reimbursements/{$id}/steps/2")->assertOk();
+    }
+
+    public function test_etapa_2_nao_cobra_os_dados_da_etapa_1(): void
+    {
+        $id = $this->postJson('/reimbursements', [])->json('id');
+        $this->addExpense($id)->assertCreated();
+
+        $this->postJson("/reimbursements/{$id}/steps/2")->assertOk();
+        $this->postJson("/reimbursements/{$id}/steps/3")->assertStatus(422)->assertJsonValidationErrors(['department_id', 'justification']);
+    }
+
+    public function test_etapa_nao_altera_nada_e_respeita_acesso_e_estado(): void
+    {
+        Queue::fake();
+        $id = $this->createDraft();
+        $this->addExpense($id)->assertCreated();
+
+        $this->postJson("/reimbursements/{$id}/steps/3")->assertOk();
+        $this->assertDatabaseHas('reimbursement_requests', ['id' => $id, 'status' => 'draft']);
+        Queue::assertNothingPushed();
+
+        $this->postJson("/reimbursements/{$id}/steps/4")->assertNotFound();
+
+        $this->postJson("/reimbursements/{$id}/submit")->assertStatus(202);
+        $this->postJson("/reimbursements/{$id}/steps/1")->assertStatus(409);
+
+        $this->actingAs(User::factory()->create());
+        $this->postJson("/reimbursements/{$id}/steps/1")->assertNotFound();
+    }
+
     // -------------------------------------- falha técnica e reprocessamento
 
     public function test_falha_tecnica_registra_tentativas_e_permite_reprocessar(): void

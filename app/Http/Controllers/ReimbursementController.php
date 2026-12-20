@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\DTOs\ReimbursementDTO;
+use App\Enums\RequestStatus;
 use App\Services\Contracts\ReimbursementServiceInterface;
 use App\Services\Contracts\ReimbursementSubmissionServiceInterface;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +19,47 @@ class ReimbursementController extends Controller
         $this->submissionService = $submissionService;
     }
 
-    public function index(){}
+    /** Tela de listagem (os dados vêm por fetch: list). */
+    public function index()
+    {
+        return view('reimbursements.index');
+    }
+
+    /** Wizard: novo rascunho ou retomada de um rascunho existente. */
+    public function wizard(?int $id = null)
+    {
+        if ($id !== null) {
+            $reimbursement = $this->reimbursementService->findById($id); // 404 se for de outro usuário
+            if ($reimbursement->status !== RequestStatus::DRAFT) {
+                return redirect()->route('pages.details', $id); // já enviada: não edita mais
+            }
+        }
+
+        $user = auth()->user();
+
+        return view('reimbursements.wizard', [
+            'reimbursementId' => $id,
+            'applicant' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'cpf' => $this->maskCpf($user->cpf),
+            ],
+        ]);
+    }
+
+    /** Tela de detalhes e acompanhamento. */
+    public function details(int $id)
+    {
+        $this->reimbursementService->findById($id); // 404 se for de outro usuário
+
+        return view('reimbursements.details', ['reimbursementId' => $id]);
+    }
+
+    /** CPF só aparece mascarado na tela: ***.***.247-25 */
+    private function maskCpf(?string $cpf): string
+    {
+        return $cpf ? '***.***.' . substr($cpf, 6, 3) . '-' . substr($cpf, 9, 2) : '—';
+    }
 
     /**
      * @param Request $request
@@ -78,6 +119,12 @@ class ReimbursementController extends Controller
         $this->reimbursementService->delete($id);
 
         return response()->noContent();
+    }
+
+    /** Valida no servidor uma etapa do wizard (1 a 3) sobre o rascunho salvo. */
+    public function validateStep(int $id, int $step): JsonResponse
+    {
+        return response()->json($this->submissionService->validateStep($id, $step));
     }
 
     /** Envia o rascunho para processamento. 202: aceito, será processado pela fila. */

@@ -41,6 +41,8 @@ class ExpenseRepositoryImplementation implements ExpenseRepositoryInterface
                 $query->whereBetween('updated_at', $expenseDTO->updated_at);
             });
 
+        $query->orderBy('id'); // ordem de inclusão; estável para paginar
+
         return is_numeric($expenseDTO->perPage)
             ? $query->paginate((int) $expenseDTO->perPage)
             : $query->get();

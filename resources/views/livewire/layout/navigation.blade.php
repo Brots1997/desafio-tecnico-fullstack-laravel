@@ -33,6 +33,12 @@ new class extends Component
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </x-nav-link>
+                    <x-nav-link :href="route('pages.reimbursements')" :active="request()->routeIs('pages.reimbursements', 'pages.details', 'pages.wizard.*')" wire:navigate>
+                        Solicitações
+                    </x-nav-link>
+                    <x-nav-link :href="route('pages.departments')" :active="request()->routeIs('pages.departments')" wire:navigate>
+                        Departamentos
+                    </x-nav-link>
                 </div>
             </div>
 
@@ -83,6 +89,12 @@ new class extends Component
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                 {{ __('Dashboard') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('pages.reimbursements')" :active="request()->routeIs('pages.reimbursements', 'pages.details', 'pages.wizard.*')" wire:navigate>
+                Solicitações
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('pages.departments')" :active="request()->routeIs('pages.departments')" wire:navigate>
+                Departamentos
             </x-responsive-nav-link>
         </div>
 

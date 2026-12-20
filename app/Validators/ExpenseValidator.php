@@ -52,6 +52,19 @@ class ExpenseValidator
         $this->messages = [
             'reimbursement_request_id.required' => 'reimbursement_request_id é obrigatório.',
             'reimbursement_request_id.prohibited' => 'A despesa não pode ser movida para outra solicitação.',
+            'category.required' => 'Informe a categoria.',
+            'category.max' => 'A categoria deve ter no máximo 100 caracteres.',
+            'description.required' => 'Informe a descrição.',
+            'description.max' => 'A descrição deve ter no máximo 255 caracteres.',
+            'expense_date.required' => 'Informe a data da despesa.',
+            'expense_date.date' => 'Informe uma data válida.',
+            'amount.required' => 'Informe o valor.',
+            'amount.numeric' => 'O valor deve ser numérico.',
+            'amount.gt' => 'O valor deve ser maior que zero.',
+            'amount.decimal' => 'O valor deve ter no máximo 2 casas decimais.',
+            'receipt_number.required' => 'Informe o número do comprovante.',
+            'receipt_number.max' => 'O número do comprovante deve ter no máximo 100 caracteres.',
+            'notes.max' => 'As observações devem ter no máximo 1000 caracteres.',
         ];
     }
 

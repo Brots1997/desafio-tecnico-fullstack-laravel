@@ -28,6 +28,8 @@ class DepartmentRepository implements DepartmentRepositoryInterface
                 $query->whereBetween('updated_at', $departmentDTO->updated_at);
             });
 
+        $query->orderBy('name')->orderBy('id'); // ordem estável para paginar
+
         return is_numeric($departmentDTO->perPage)
             ? $query->paginate((int) $departmentDTO->perPage)
             : $query->get();

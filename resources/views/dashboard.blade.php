@@ -6,12 +6,19 @@
     </x-slot>
 
     <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-                    {{ __("You're logged in!") }}
-                </div>
-            </div>
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 px-4 grid gap-4 sm:grid-cols-3">
+            <a href="{{ route('pages.wizard.new') }}" wire:navigate class="block bg-white shadow-sm sm:rounded-lg p-6 hover:shadow-md transition">
+                <h3 class="font-semibold text-gray-900">Nova solicitação</h3>
+                <p class="mt-1 text-sm text-gray-500">Cadastre despesas em três etapas e envie para análise.</p>
+            </a>
+            <a href="{{ route('pages.reimbursements') }}" wire:navigate class="block bg-white shadow-sm sm:rounded-lg p-6 hover:shadow-md transition">
+                <h3 class="font-semibold text-gray-900">Minhas solicitações</h3>
+                <p class="mt-1 text-sm text-gray-500">Acompanhe o processamento, retome rascunhos e veja os resultados.</p>
+            </a>
+            <a href="{{ route('pages.departments') }}" wire:navigate class="block bg-white shadow-sm sm:rounded-lg p-6 hover:shadow-md transition">
+                <h3 class="font-semibold text-gray-900">Departamentos</h3>
+                <p class="mt-1 text-sm text-gray-500">Cadastre e mantenha os departamentos usados nas solicitações.</p>
+            </a>
         </div>
     </div>
 </x-app-layout>

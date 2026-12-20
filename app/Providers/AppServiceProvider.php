@@ -11,11 +11,13 @@ use App\Repositories\Implementation\ExpenseRepositoryImplementation;
 use App\Repositories\Implementation\ReimbursementRepository;
 use App\Repositories\Implementation\UserRepository;
 use App\Services\Contracts\DepartmentServiceInterface;
+use App\Services\Contracts\ExpenseAnalyzerInterface;
 use App\Services\Contracts\ExpenseServiceInterface;
 use App\Services\Contracts\ReimbursementServiceInterface;
 use App\Services\Contracts\ReimbursementSubmissionServiceInterface;
 use App\Services\Contracts\UserServiceInterface;
 use App\Services\Implementation\DepartmentService;
+use App\Services\Implementation\ExpenseAnalyzer;
 use App\Services\Implementation\ExpenseService;
 use App\Services\Implementation\ReimbursementService;
 use App\Services\Implementation\ReimbursementSubmissionService;
@@ -40,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
         ReimbursementServiceInterface::class => ReimbursementService::class,
         ReimbursementSubmissionServiceInterface::class => ReimbursementSubmissionService::class,
         UserServiceInterface::class => UserService::class,
+
+        // usada pelo ProcessReimbursementJob (resolvido pelo worker)
+        ExpenseAnalyzerInterface::class => ExpenseAnalyzer::class,
     ];
 
     /**

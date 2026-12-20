@@ -52,6 +52,25 @@ class ReimbursementSubmissionService implements ReimbursementSubmissionServiceIn
         });
     }
 
+    /**
+     * Valida no servidor a etapa do wizard (1, 2 ou 3) sobre o que está salvo no rascunho.
+     * Não altera nada: só responde 200 ou 422.
+     */
+    public function validateStep(int $id, int $step): ReimbursementRequest
+    {
+        $reimbursement = $this->reimbursementService->findById($id);
+
+        abort_unless(
+            $reimbursement->status === RequestStatus::DRAFT,
+            409,
+            'A solicitação já foi enviada.'
+        );
+
+        $this->submitValidator->validate($reimbursement->load('expenses'), $step);
+
+        return $reimbursement;
+    }
+
     /** Reprocessamento manual de solicitação com falha definitiva (RF07). */
     public function reprocess(int $id): ReimbursementRequest
     {

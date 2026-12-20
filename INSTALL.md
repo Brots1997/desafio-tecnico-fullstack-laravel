@@ -98,6 +98,7 @@ Todos exigem login (Breeze, em `/login`; o cadastro em `/register` pede nome, e-
 |---|---|---|
 | GET/POST | `/reimbursements` | lista (filtros `status`, `processed_at`, `perPage`) / cria rascunho |
 | GET/PUT/DELETE | `/reimbursements/{id}` | consulta / edita / exclui (só rascunho) |
+| POST | `/reimbursements/{id}/steps/{1|2|3}` | valida só aquela etapa do wizard (200, ou 422 com os erros); não altera nada |
 | POST | `/reimbursements/{id}/submit` | envia para a fila (202) |
 | POST | `/reimbursements/{id}/reprocess` | reprocessa uma solicitação com falha (202) |
 | GET/POST | `/expenses` | lista (`reimbursement_request_id`) / cria despesa |
@@ -107,7 +108,18 @@ Todos exigem login (Breeze, em `/login`; o cadastro em `/register` pede nome, e-
 Status: `draft` → `pending` → `processing` → `processed` ou `failed`.
 Solicitação de outro usuário responde 404; alterar algo já enviado responde 409.
 
-> A interface (wizard, listagem com polling) ainda não foi construída; hoje só existe o back-end JSON.
+## Telas
+
+Entre em `http://localhost:8000`, faça login e use o menu:
+
+| Tela | URL | O que tem |
+|---|---|---|
+| Solicitações | `/app/reimbursements` | listagem, filtros (situação e período de criação), paginação, atualização automática enquanto houver item em processamento, "Continuar" nos rascunhos, "Reprocessar" nas falhas |
+| Nova solicitação | `/app/reimbursements/new` | wizard de 3 etapas (identificação, despesas, revisão). O rascunho é salvo no banco; `/app/reimbursements/{id}/wizard` retoma de onde parou |
+| Detalhes | `/app/reimbursements/{id}` | resultado da análise, totais consolidados, motivo de cada reprovação, histórico de tentativas, acompanhamento em tempo real |
+| Departamentos | `/app/departments` | cadastro (criar, editar, excluir; não exclui departamento em uso) |
+
+As telas são Blade + Alpine.js e chamam, por `fetch`, as mesmas rotas JSON da tabela acima. O CPF só aparece mascarado (`***.***.247-25`).
 
 ## Testes
 

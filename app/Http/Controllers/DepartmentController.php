@@ -15,7 +15,11 @@ class DepartmentController extends Controller
         $this->departmentService = $departmentService;
     }
 
-    public function index(){}
+    /** Tela de departamentos (os dados vêm por fetch: list, create, update, delete). */
+    public function index()
+    {
+        return view('departments.index');
+    }
 
     /**
      * @param Request $request
