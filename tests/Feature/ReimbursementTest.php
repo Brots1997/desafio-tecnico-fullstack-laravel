@@ -6,13 +6,14 @@ use App\DTOs\ReimbursementDTO;
 use App\Enums\AttemptStatus;
 use App\Enums\ExpenseStatus;
 use App\Enums\RequestStatus;
+use App\DTOs\ExpenseAnalysisDTO;
 use App\Jobs\ProcessReimbursementJob;
 use App\Models\Department;
 use App\Models\ProcessingAttempt;
 use App\Models\ReimbursementRequest;
 use App\Models\User;
 use App\Services\Contracts\ReimbursementServiceInterface;
-use App\Services\Implementation\ExpenseAnalyzer;
+use App\Services\Implementation\ExpenseAnalyzerService;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -76,7 +77,7 @@ class ReimbursementTest extends TestCase
     /** Executa o Job como o worker faria. */
     private function runJob(int $id): void
     {
-        (new ProcessReimbursementJob($id))->handle(app(ExpenseAnalyzer::class));
+        app()->call([new ProcessReimbursementJob($id), 'handle']);
     }
 
     // ------------------------------------------------- validação dos dados
@@ -394,17 +395,17 @@ class ReimbursementTest extends TestCase
         $id = $this->submitted(['100.00']);
         $this->getJson("/reimbursements/{$id}")->assertOk()->assertJsonPath('attempts', []);
 
-        $this->app->bind(ExpenseAnalyzer::class, fn () => new class extends ExpenseAnalyzer {
-            public function analyze(iterable $expenses, CarbonInterface $processedAt): array
+        $this->app->bind(ExpenseAnalyzerService::class, fn () => new class extends ExpenseAnalyzerService {
+            public function analyze(iterable $expenses, CarbonInterface $processedAt): ExpenseAnalysisDTO
             {
                 throw new RuntimeException('erro técnico');
             }
         });
         try {
-            (new ProcessReimbursementJob($id))->handle(app(ExpenseAnalyzer::class));
+            app()->call([new ProcessReimbursementJob($id), 'handle']);
         } catch (RuntimeException) {
         }
-        $this->app->bind(ExpenseAnalyzer::class, fn () => new ExpenseAnalyzer());
+        $this->app->bind(ExpenseAnalyzerService::class, fn () => new ExpenseAnalyzerService());
         $this->runJob($id);
 
         $response = $this->getJson("/reimbursements/{$id}")->assertOk()
@@ -489,8 +490,8 @@ class ReimbursementTest extends TestCase
         $id = $this->submitted(['100.00', '600.00']);
 
         // analisador quebra: erro técnico, não despesa reprovada
-        $this->app->bind(ExpenseAnalyzer::class, fn () => new class extends ExpenseAnalyzer {
-            public function analyze(iterable $expenses, CarbonInterface $processedAt): array
+        $this->app->bind(ExpenseAnalyzerService::class, fn () => new class extends ExpenseAnalyzerService {
+            public function analyze(iterable $expenses, CarbonInterface $processedAt): ExpenseAnalysisDTO
             {
                 throw new RuntimeException('falha técnica simulada');
             }
@@ -499,7 +500,7 @@ class ReimbursementTest extends TestCase
         $job = new ProcessReimbursementJob($id);
         for ($attempt = 1; $attempt <= $job->tries; $attempt++) {
             try {
-                $job->handle(app(ExpenseAnalyzer::class));
+                app()->call([$job, 'handle']);
                 $this->fail('O Job deveria lançar a exceção.');
             } catch (RuntimeException) {
                 // volta para a fila de tentativas
@@ -524,7 +525,7 @@ class ReimbursementTest extends TestCase
             ->assertJsonPath('status', 'pending');
         Queue::assertPushed(ProcessReimbursementJob::class, 2); // envio + reprocesso
 
-        $this->app->bind(ExpenseAnalyzer::class, fn () => new ExpenseAnalyzer()); // problema técnico resolvido
+        $this->app->bind(ExpenseAnalyzerService::class, fn () => new ExpenseAnalyzerService()); // problema técnico resolvido
         $this->runJob($id);
 
         $request = ReimbursementRequest::find($id);

@@ -5,7 +5,7 @@ namespace Tests\Unit;
 use App\Enums\ExpenseStatus;
 use App\Enums\RejectionReason;
 use App\Models\Expense;
-use App\Services\Implementation\ExpenseAnalyzer;
+use App\Services\Implementation\ExpenseAnalyzerService;
 use Carbon\Carbon;
 use Tests\TestCase;
 
@@ -14,13 +14,13 @@ use Tests\TestCase;
  */
 class ExpenseAnalyzerTest extends TestCase
 {
-    private ExpenseAnalyzer $analyzer;
+    private ExpenseAnalyzerService $analyzer;
     private Carbon $processedAt;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->analyzer = new ExpenseAnalyzer();
+        $this->analyzer = new ExpenseAnalyzerService();
         $this->processedAt = Carbon::parse('2026-12-19 10:30:00');
     }
 
@@ -50,10 +50,16 @@ class ExpenseAnalyzerTest extends TestCase
             'total_rejected' => '700.00',
             'approved_count' => 3,
             'rejected_count' => 1,
-        ], $result['totals']);
+        ], [
+            'total_requested' => $result->total_requested,
+            'total_approved' => $result->total_approved,
+            'total_rejected' => $result->total_rejected,
+            'approved_count' => $result->approved_count,
+            'rejected_count' => $result->rejected_count,
+        ]);
 
-        $this->assertSame(ExpenseStatus::APPROVED, $result['expenses'][1]['status']);
-        $this->assertSame(ExpenseStatus::REJECTED, $result['expenses'][3]['status']);
+        $this->assertSame(ExpenseStatus::APPROVED, $result->results[1]['status']);
+        $this->assertSame(ExpenseStatus::REJECTED, $result->results[3]['status']);
     }
 
     public function test_reprova_valor_superior_a_500_e_aprova_exatamente_500(): void
@@ -63,10 +69,10 @@ class ExpenseAnalyzerTest extends TestCase
             $this->expense(2, '500.01', '2026-12-10', 'B'),
         ], $this->processedAt);
 
-        $this->assertSame(ExpenseStatus::APPROVED, $result['expenses'][1]['status']);
-        $this->assertSame([], $result['expenses'][1]['reasons']);
-        $this->assertSame(ExpenseStatus::REJECTED, $result['expenses'][2]['status']);
-        $this->assertSame([RejectionReason::AMOUNT_EXCEEDED->value], $result['expenses'][2]['reasons']);
+        $this->assertSame(ExpenseStatus::APPROVED, $result->results[1]['status']);
+        $this->assertSame([], $result->results[1]['reasons']);
+        $this->assertSame(ExpenseStatus::REJECTED, $result->results[2]['status']);
+        $this->assertSame([RejectionReason::AMOUNT_EXCEEDED->value], $result->results[2]['reasons']);
     }
 
     public function test_reprova_data_posterior_a_do_processamento_e_aprova_a_do_mesmo_dia(): void
@@ -76,9 +82,9 @@ class ExpenseAnalyzerTest extends TestCase
             $this->expense(2, '100.00', '2026-12-20', 'B'), // dia seguinte
         ], $this->processedAt);
 
-        $this->assertSame(ExpenseStatus::APPROVED, $result['expenses'][1]['status']);
-        $this->assertSame(ExpenseStatus::REJECTED, $result['expenses'][2]['status']);
-        $this->assertSame([RejectionReason::FUTURE_DATE->value], $result['expenses'][2]['reasons']);
+        $this->assertSame(ExpenseStatus::APPROVED, $result->results[1]['status']);
+        $this->assertSame(ExpenseStatus::REJECTED, $result->results[2]['status']);
+        $this->assertSame([RejectionReason::FUTURE_DATE->value], $result->results[2]['reasons']);
     }
 
     public function test_reprova_todas_as_ocorrencias_de_comprovante_repetido(): void
@@ -91,12 +97,12 @@ class ExpenseAnalyzerTest extends TestCase
         ], $this->processedAt);
 
         foreach ([1, 2, 3] as $id) {
-            $this->assertSame(ExpenseStatus::REJECTED, $result['expenses'][$id]['status']);
-            $this->assertSame([RejectionReason::DUPLICATE_RECEIPT->value], $result['expenses'][$id]['reasons']);
+            $this->assertSame(ExpenseStatus::REJECTED, $result->results[$id]['status']);
+            $this->assertSame([RejectionReason::DUPLICATE_RECEIPT->value], $result->results[$id]['reasons']);
         }
-        $this->assertSame(ExpenseStatus::APPROVED, $result['expenses'][4]['status']);
-        $this->assertSame(3, $result['totals']['rejected_count']);
-        $this->assertSame(1, $result['totals']['approved_count']);
+        $this->assertSame(ExpenseStatus::APPROVED, $result->results[4]['status']);
+        $this->assertSame(3, $result->rejected_count);
+        $this->assertSame(1, $result->approved_count);
     }
 
     public function test_comprovantes_distintos_nao_sao_considerados_duplicados(): void
@@ -106,8 +112,8 @@ class ExpenseAnalyzerTest extends TestCase
             $this->expense(2, '100.00', '2026-12-10', 'A2'),
         ], $this->processedAt);
 
-        $this->assertSame(2, $result['totals']['approved_count']);
-        $this->assertSame(0, $result['totals']['rejected_count']);
+        $this->assertSame(2, $result->approved_count);
+        $this->assertSame(0, $result->rejected_count);
     }
 
     public function test_registra_todos_os_motivos_quando_ha_mais_de_um(): void
@@ -121,7 +127,7 @@ class ExpenseAnalyzerTest extends TestCase
             RejectionReason::AMOUNT_EXCEEDED->value,
             RejectionReason::FUTURE_DATE->value,
             RejectionReason::DUPLICATE_RECEIPT->value,
-        ], $result['expenses'][1]['reasons']);
+        ], $result->results[1]['reasons']);
     }
 
     public function test_soma_em_centavos_sem_erro_de_ponto_flutuante(): void
@@ -131,7 +137,7 @@ class ExpenseAnalyzerTest extends TestCase
             $this->expense(2, '0.20', '2026-12-10', 'B'),
         ], $this->processedAt);
 
-        $this->assertSame('0.30', $result['totals']['total_requested']);
-        $this->assertSame('0.30', $result['totals']['total_approved']);
+        $this->assertSame('0.30', $result->total_requested);
+        $this->assertSame('0.30', $result->total_approved);
     }
 }

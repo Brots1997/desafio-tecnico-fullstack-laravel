@@ -6,7 +6,7 @@ use App\DTOs\DepartmentDTO;
 use App\DTOs\ExpenseDTO;
 use App\DTOs\ReimbursementDTO;
 use App\DTOs\UserDTO;
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use App\Models\Department;
 use App\Models\User;
 use App\Validators\DepartmentValidator;

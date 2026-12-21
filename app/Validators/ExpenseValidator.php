@@ -3,7 +3,7 @@
 namespace App\Validators;
 
 use App\DTOs\ExpenseDTO;
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use Illuminate\Support\Facades\Validator;
 
 class ExpenseValidator

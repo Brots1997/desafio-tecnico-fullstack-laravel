@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Enums\AttemptStatus;
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use App\Enums\ExpenseStatus;
 use App\Enums\RejectionReason;
 use App\Enums\RequestStatus;

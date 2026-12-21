@@ -3,7 +3,7 @@
 namespace App\Services\Implementation;
 
 use App\DTOs\ReimbursementDTO;
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use App\Enums\RequestStatus;
 use App\Models\ReimbursementRequest;
 use App\Repositories\Contracts\ReimbursementRepositoryInterface;
@@ -16,7 +16,10 @@ class ReimbursementService implements ReimbursementServiceInterface
 {
     private ReimbursementRepositoryInterface $reimbursementRepository;
     private ReimbursementValidator $reimbursementValidator;
-    public function __construct(ReimbursementRepositoryInterface $reimbursementRepository, ReimbursementValidator $reimbursementValidator){
+    public function __construct(
+        ReimbursementRepositoryInterface $reimbursementRepository,
+        ReimbursementValidator $reimbursementValidator
+    ){
         $this->reimbursementRepository = $reimbursementRepository;
         $this->reimbursementValidator = $reimbursementValidator;
     }
@@ -36,6 +39,12 @@ class ReimbursementService implements ReimbursementServiceInterface
         return $reimbursement;
     }
 
+    /** Uso do worker (sem usuário autenticado): busca a solicitação travando a linha. */
+    public function findForProcessing(int $id): ReimbursementRequest
+    {
+        return $this->reimbursementRepository->findByIdForUpdate($id);
+    }
+
     public function create(ReimbursementDTO $reimbursementDTO): ReimbursementRequest
     {
         $this->authorizeOwnerOf($reimbursementDTO->user_id);
@@ -50,6 +59,36 @@ class ReimbursementService implements ReimbursementServiceInterface
         $this->reimbursementValidator->validate(CrudRules::PUT, $reimbursementDTO);
         return $this->reimbursementRepository->update($reimbursementDTO, $reimbursement);
     }
+
+    public function updateProcessInProgressRequest(ReimbursementRequest $request): ReimbursementRequest
+    {
+        $dto = ReimbursementDTO::fromArray([
+            'status' => RequestStatus::PROCESSING,
+        ]);
+        return $this->reimbursementRepository->update($dto, $request);
+    }
+
+    public function updateProcessedRequest(ReimbursementRequest $request, ReimbursementDTO $reimbursementDTO): ReimbursementRequest
+    {
+        return $this->reimbursementRepository->update($reimbursementDTO, $request);
+    }
+
+    public function updatePendingRequest(ReimbursementRequest $request): void
+    {
+        $dto = ReimbursementDTO::fromArray([
+            'status' => RequestStatus::PENDING,
+        ]);
+        $this->reimbursementRepository->update($dto, $request);
+    }
+
+    public function updateFailedRequest(ReimbursementRequest $request): void
+    {
+        $dto = ReimbursementDTO::fromArray([
+            'status' => RequestStatus::FAILED,
+        ]);
+        $this->reimbursementRepository->update($dto, $request);
+    }
+
 
     public function delete(int $id): void
     {

@@ -46,7 +46,13 @@ class ReimbursementRepository implements ReimbursementRepositoryInterface
 
     public function findById(int $id): ReimbursementRequest
     {
-        return $this->model->findOrFail($id);
+        return $this->model->with('expenses')->findOrFail($id);
+    }
+
+    /** Trava a linha até o fim da transação (só tem efeito dentro de DB::transaction). */
+    public function findByIdForUpdate(int $id): ReimbursementRequest
+    {
+        return $this->model->with('expenses')->lockForUpdate()->findOrFail($id);
     }
 
     public function create(ReimbursementDTO $reimbursementDTO): ReimbursementRequest

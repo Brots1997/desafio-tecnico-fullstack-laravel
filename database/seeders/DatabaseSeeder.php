@@ -8,7 +8,7 @@ use App\Models\Department;
 use App\Models\ProcessingAttempt;
 use App\Models\ReimbursementRequest;
 use App\Models\User;
-use App\Services\Implementation\ExpenseAnalyzer;
+use App\Services\Implementation\ExpenseAnalyzerService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -119,7 +119,7 @@ class DatabaseSeeder extends Seeder
     {
         $request = $this->request($user, $department, $justification, $expenses);
         $processedAt = now();
-        $result = app(ExpenseAnalyzer::class)->analyze($request->expenses, $processedAt);
+        $result = app(ExpenseAnalyzerService::class)->analyze($request->expenses, $processedAt);
 
         foreach ($request->expenses as $expense) {
             $expense->forceFill([

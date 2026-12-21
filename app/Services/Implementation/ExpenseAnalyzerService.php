@@ -2,8 +2,10 @@
 
 namespace App\Services\Implementation;
 
+use App\DTOs\ExpenseAnalysisDTO;
 use App\Enums\ExpenseStatus;
 use App\Enums\RejectionReason;
+use App\Models\Expense;
 use App\Services\Contracts\ExpenseAnalyzerInterface;
 use Carbon\CarbonInterface;
 
@@ -12,16 +14,17 @@ use Carbon\CarbonInterface;
  * processamento e devolve o resultado, sem tocar no banco nem na fila.
  * Quem grava o resultado é o Job.
  */
-class ExpenseAnalyzer implements ExpenseAnalyzerInterface
+class ExpenseAnalyzerService implements ExpenseAnalyzerInterface
 {
     /** Limite por despesa, em centavos (R$ 500,00). */
     public const MAX_AMOUNT_CENTS = 50000;
 
     /**
-     * @param  iterable<\App\Models\Expense>  $expenses  despesas de UMA solicitação
-     * @return array{expenses: array<int, array{status: ExpenseStatus, reasons: list<string>}>, totals: array<string, mixed>}
+     * @param iterable<Expense> $expenses despesas de UMA solicitação
+     * @param CarbonInterface $processedAt
+     * @return ExpenseAnalysisDTO
      */
-    public function analyze(iterable $expenses, CarbonInterface $processedAt): array
+    public function analyze(iterable $expenses, CarbonInterface $processedAt): ExpenseAnalysisDTO
     {
         $expenses = collect($expenses);
 
@@ -65,16 +68,15 @@ class ExpenseAnalyzer implements ExpenseAnalyzerInterface
             $results[$expense->id] = ['status' => $status, 'reasons' => $reasons];
         }
 
-        return [
-            'expenses' => $results,
-            'totals' => [
-                'total_requested' => $this->fromCents($requested),
-                'total_approved' => $this->fromCents($approved),
-                'total_rejected' => $this->fromCents($rejected),
-                'approved_count' => $approvedCount,
-                'rejected_count' => $rejectedCount,
-            ],
-        ];
+
+        return ExpenseAnalysisDTO::fromArray([
+            'results' => $results,
+            'total_requested' => $this->fromCents($requested),
+            'total_approved' => $this->fromCents($approved),
+            'total_rejected' => $this->fromCents($rejected),
+            'approved_count' => $approvedCount,
+            'rejected_count' => $rejectedCount,
+        ]);
     }
 
     /** "150.50" -> 15050. Somar em centavos inteiros evita erro de ponto flutuante. */

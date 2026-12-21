@@ -11,6 +11,7 @@ interface ReimbursementRepositoryInterface
 {
     public function list(ReimbursementDTO $reimbursementDTO): Collection|LengthAwarePaginator;
     public function findById(int $id): ReimbursementRequest;
+    public function findByIdForUpdate(int $id): ReimbursementRequest;
     public function create(ReimbursementDTO $reimbursementDTO): ReimbursementRequest;
     public function update(ReimbursementDTO $reimbursementDTO, ReimbursementRequest $reimbursementRequest): ReimbursementRequest;
     public function delete(ReimbursementRequest $reimbursementRequest): void;

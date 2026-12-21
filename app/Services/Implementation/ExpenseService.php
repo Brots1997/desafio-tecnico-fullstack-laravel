@@ -2,8 +2,9 @@
 
 namespace App\Services\Implementation;
 
+use App\DTOs\ExpenseAsyncDTO;
 use App\DTOs\ExpenseDTO;
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use App\Enums\RequestStatus;
 use App\Models\Expense;
 use App\Repositories\Contracts\ExpenseRepositoryInterface;
@@ -56,6 +57,11 @@ class ExpenseService implements ExpenseServiceInterface
 
         $this->expenseValidator->validate(CrudRules::PUT, $expenseDTO);
         return $this->expenseRepository->update($expenseDTO, $expense);
+    }
+
+    public function updateAsync(ExpenseAsyncDTO $expenseDTO, Expense $expense): Expense
+    {
+        return $this->expenseRepository->updateAsync($expenseDTO, $expense);
     }
 
     public function delete(int $id): void

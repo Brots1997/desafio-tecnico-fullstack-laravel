@@ -3,7 +3,7 @@
 namespace App\Services\Implementation;
 
 use App\DTOs\UserDTO;
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use App\Models\User;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Services\Contracts\UserServiceInterface;

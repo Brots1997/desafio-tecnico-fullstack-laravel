@@ -3,7 +3,7 @@
 namespace App\Validators;
 
 use App\DTOs\UserDTO;
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use App\Rules\CpfRule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;

@@ -2,7 +2,7 @@
 
 namespace App\Validators;
 
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;

@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Implementation;
 
+use App\DTOs\ExpenseAsyncDTO;
 use App\DTOs\ExpenseDTO;
 use App\Models\Expense;
 use App\Repositories\Contracts\ExpenseRepositoryInterface;
@@ -63,6 +64,20 @@ class ExpenseRepositoryImplementation implements ExpenseRepositoryInterface
         foreach ($expenseDTO->toArray() as $dbCol => $value) {
             if ($value === null) {
                 continue; // campo não enviado: mantém o valor atual
+            }
+            $expense->{$dbCol} = $value;
+        }
+
+        $expense->save();
+        return $expense;
+    }
+
+    /** Resultado da análise (status e motivos): só o job grava, não passa pelo fillable. */
+    public function updateAsync(ExpenseAsyncDTO $expenseDTO, Expense $expense): Expense
+    {
+        foreach ($expenseDTO->toArray() as $dbCol => $value) {
+            if ($value === null) {
+                continue;
             }
             $expense->{$dbCol} = $value;
         }

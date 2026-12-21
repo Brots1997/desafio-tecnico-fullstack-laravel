@@ -2,14 +2,14 @@
 
 namespace App\Services\Implementation;
 
-use Illuminate\Database\QueryException;
 use App\DTOs\DepartmentDTO;
-use App\Enums\Enums\CrudRules;
+use App\Enums\CrudRules;
 use App\Models\Department;
 use App\Repositories\Contracts\DepartmentRepositoryInterface;
 use App\Services\Contracts\DepartmentServiceInterface;
 use App\Validators\DepartmentValidator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class DepartmentService implements DepartmentServiceInterface

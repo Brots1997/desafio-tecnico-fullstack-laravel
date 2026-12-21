@@ -2,11 +2,16 @@
 
 namespace App\Jobs;
 
+use App\DTOs\ExpenseAsyncDTO;
+use App\DTOs\ProcessingAttemptDTO;
+use App\DTOs\ReimbursementDTO;
 use App\Enums\AttemptStatus;
 use App\Enums\RequestStatus;
 use App\Models\ProcessingAttempt;
-use App\Models\ReimbursementRequest;
 use App\Services\Contracts\ExpenseAnalyzerInterface;
+use App\Services\Contracts\ExpenseServiceInterface;
+use App\Services\Contracts\ProcessingAttemptServiceInterface;
+use App\Services\Contracts\ReimbursementServiceInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
@@ -33,43 +38,58 @@ class ProcessReimbursementJob implements ShouldQueue
 
     public int $timeout = 120;
 
-    public function __construct(public int $reimbursementId)
-    {
-    }
 
-    public function handle(ExpenseAnalyzerInterface $analyzer): void
-    {
-        $attempt = $this->start();
+    public function __construct(public int $reimbursementId){}
+
+    public function handle(
+        ExpenseAnalyzerInterface $analyzer,
+        ReimbursementServiceInterface $reimbursementService,
+        ExpenseServiceInterface $expenseService,
+        ProcessingAttemptServiceInterface $processingAttemptService
+    ): void {
+        $attempt = $this->start($reimbursementService, $processingAttemptService);
         if ($attempt === null) {
             return;
         }
 
         try {
-            DB::transaction(function () use ($analyzer, $attempt) {
-                $request = ReimbursementRequest::query()->lockForUpdate()->findOrFail($this->reimbursementId);
-                $expenses = $request->expenses()->get();
+            DB::transaction(function () use ($analyzer, $attempt, $reimbursementService, $expenseService, $processingAttemptService) {
+                $request = $reimbursementService->findForProcessing($this->reimbursementId);
+                if ($request->status !== RequestStatus::PROCESSING) {
+                    return;
+                }
+                $expenses = $request->expenses;
 
-                $result = $analyzer->analyze($expenses, now());
+                $analyzerDTO = $analyzer->analyze($expenses, now());
 
                 foreach ($expenses as $expense) {
-                    $expense->status = $result['expenses'][$expense->id]['status'];
-                    $expense->rejection_reasons = $result['expenses'][$expense->id]['reasons'] ?: null;
-                    $expense->save();
+                    $expenseDTO = ExpenseAsyncDTO::fromArray([
+                        'status' => $analyzerDTO->results[$expense->id]['status'],
+                        'rejection_reasons' => $analyzerDTO->results[$expense->id]['reasons'] ?: null,
+                    ]);
+                    $expenseService->updateAsync($expenseDTO, $expense);
                 }
 
-                foreach ($result['totals'] as $column => $value) {
-                    $request->{$column} = $value;
-                }
-                $request->status = RequestStatus::PROCESSED;
-                $request->processed_at = now();
-                $request->save();
+                $reimbursementDTO = ReimbursementDTO::fromArray([
+                    'status' => RequestStatus::PROCESSED,
+                    'processed_at' => now(),
+                    'total_requested' => $analyzerDTO->total_requested,
+                    'total_approved' => $analyzerDTO->total_approved,
+                    'total_rejected' => $analyzerDTO->total_rejected,
+                    'approved_count' => $analyzerDTO->approved_count,
+                    'rejected_count' => $analyzerDTO->rejected_count
+                ]);
 
-                $attempt->status = AttemptStatus::Succeeded;
-                $attempt->finished_at = now();
-                $attempt->save();
+                $reimbursementService->updateProcessedRequest($request, $reimbursementDTO);
+
+                $processingAttemptService->update(ProcessingAttemptDTO::fromArray([
+                    'status' => AttemptStatus::Succeeded,
+                    'finished_at' => now(),
+                ]), $attempt);
             });
         } catch (Throwable $e) {
-            $this->registerFailure($attempt->id, $e);
+            // Fora da transação acima (já revertida): o registro da falha precisa persistir.
+            $this->registerFailure($attempt, $reimbursementService, $processingAttemptService, $e);
             Log::error('Falha ao processar solicitação de reembolso', [
                 'reimbursement_id' => $this->reimbursementId,
                 'attempt' => $attempt->attempt,
@@ -80,26 +100,29 @@ class ProcessReimbursementJob implements ShouldQueue
         }
     }
 
+    /** O Laravel chama este método com a exceção ao esgotar as tentativas (sem injeção de dependências). */
     public function failed(Throwable $e): void
     {
-        DB::transaction(function () use ($e) {
-            $request = ReimbursementRequest::query()->lockForUpdate()->find($this->reimbursementId);
-            if ($request === null || $request->status === RequestStatus::PROCESSED) {
+        $reimbursementService = app(ReimbursementServiceInterface::class);
+        $processingAttemptService = app(ProcessingAttemptServiceInterface::class);
+
+        DB::transaction(function () use ($e, $reimbursementService, $processingAttemptService) {
+            $request = $reimbursementService->findForProcessing($this->reimbursementId);
+            if ($request->status === RequestStatus::PROCESSED) {
                 return;
             }
 
-            $request->status = RequestStatus::FAILED;
-            $request->save();
+            $reimbursementService->updateFailedRequest($request);
 
             // Garante que a última tentativa não fique como "em execução".
-            ProcessingAttempt::query()
-                ->where('reimbursement_request_id', $this->reimbursementId)
-                ->where('status', AttemptStatus::Started->value)
-                ->update([
+            $attempt = $processingAttemptService->findInProgress($this->reimbursementId);
+            if ($attempt !== null) {
+                $processingAttemptService->update(ProcessingAttemptDTO::fromArray([
                     'status' => AttemptStatus::Failed->value,
-                    'error_message' => $e->getMessage(),
+                    'error_message' => mb_substr($e->getMessage(), 0, 1000),
                     'finished_at' => now(),
-                ]);
+                ]), $attempt);
+            }
         });
 
         Log::error('Solicitação de reembolso marcada como falha após esgotar as tentativas', [
@@ -110,42 +133,45 @@ class ProcessReimbursementJob implements ShouldQueue
 
     /**
      * Reserva a execução: só passa se a solicitação estiver "pending".
-     * O lockForUpdate impede que dois workers peguem a mesma solicitação.
+     * O lockForUpdate (dentro da transação) impede que dois workers peguem a mesma solicitação.
      */
-    private function start(): ?ProcessingAttempt
-    {
-        return DB::transaction(function () {
-            $request = ReimbursementRequest::query()->lockForUpdate()->find($this->reimbursementId);
+    private function start(
+        ReimbursementServiceInterface $reimbursementService,
+        ProcessingAttemptServiceInterface $processingAttemptService
+    ): ?ProcessingAttempt {
+        return DB::transaction(function () use ($reimbursementService, $processingAttemptService) {
+            $request = $reimbursementService->findForProcessing($this->reimbursementId);
 
-            if ($request === null || $request->status !== RequestStatus::PENDING) {
+            if ($request->status !== RequestStatus::PENDING) {
                 return null;
             }
 
-            $request->status = RequestStatus::PROCESSING;
-            $request->save();
+            $reimbursementService->updateProcessInProgressRequest($request);
 
-            return ProcessingAttempt::create([
+            return $processingAttemptService->create(ProcessingAttemptDTO::fromArray([
                 'reimbursement_request_id' => $request->id,
-                'attempt' => ((int) ProcessingAttempt::where('reimbursement_request_id', $request->id)->max('attempt')) + 1,
+                'attempt' => $processingAttemptService->nextAttemptNumber($this->reimbursementId),
                 'status' => AttemptStatus::Started,
                 'started_at' => now(),
-            ]);
+            ]));
         });
     }
 
-    private function registerFailure(int $attemptId, Throwable $e): void
-    {
-        DB::transaction(function () use ($attemptId, $e) {
-            ProcessingAttempt::whereKey($attemptId)->update([
+    private function registerFailure(
+        ProcessingAttempt $attempt,
+        ReimbursementServiceInterface $reimbursementService,
+        ProcessingAttemptServiceInterface $processingAttemptService,
+        Throwable $e
+    ): void {
+        DB::transaction(function () use ($attempt, $e, $reimbursementService, $processingAttemptService) {
+            $processingAttemptService->update(ProcessingAttemptDTO::fromArray([
                 'status' => AttemptStatus::Failed->value,
                 'error_message' => mb_substr($e->getMessage(), 0, 1000),
                 'finished_at' => now(),
-            ]);
+            ]), $attempt);
 
-            // Volta para "pending": a próxima tentativa do Job só começa se estiver assim.
-            ReimbursementRequest::whereKey($this->reimbursementId)
-                ->where('status', RequestStatus::PROCESSING->value)
-                ->update(['status' => RequestStatus::PENDING->value]);
+            $reimbursement = $reimbursementService->findForProcessing($this->reimbursementId);
+            $reimbursementService->updatePendingRequest($reimbursement);
         });
     }
 }
