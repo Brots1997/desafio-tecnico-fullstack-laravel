@@ -134,6 +134,8 @@ php vendor/bin/phpunit
 
 (ou `php artisan test`; com Docker, `./scripts/run.sh test`). Os testes usam SQLite em memória (`phpunit.xml`) e a fila `sync`: **não tocam no seu MySQL**.
 
+A integração contínua (`.github/workflows/tests.yml`) roda a mesma suíte no GitHub Actions a cada push na `main` e em cada pull request (PHP 8.3, assets compilados, sem MySQL nem Redis).
+
 ## Como reproduzir uma falha técnica
 
 Falha técnica é um erro do sistema (banco, exceção), diferente de despesa reprovada, que é regra de negócio e termina em `processed`. Para forçar uma de verdade, com o worker real:
@@ -167,6 +169,70 @@ Falha técnica é um erro do sistema (banco, exceção), diferente de despesa re
    (ou `POST /reimbursements/2/reprocess` logado como Ana). O worker processa, a tentativa 4 fica `succeeded` e a solicitação vira `processed`.
 
 Sem MySQL, o mesmo comportamento é coberto pelo teste `test_falha_tecnica_registra_tentativas_e_permite_reprocessar`, que troca o analisador por um que lança exceção.
+
+## Modelo de dados
+
+Diagrama gerado a partir das migrations (Mermaid, renderizado pelo GitHub):
+
+```mermaid
+erDiagram
+    users ||--o{ reimbursement_requests : "solicita"
+    departments |o--o{ reimbursement_requests : "classifica"
+    reimbursement_requests ||--o{ expenses : "contém"
+    reimbursement_requests ||--o{ processing_attempts : "registra"
+
+    users {
+        bigint id PK
+        string name
+        string email UK
+        char cpf UK "11 dígitos, nunca devolvido nas respostas"
+        string password
+    }
+    departments {
+        bigint id PK
+        string name
+    }
+    reimbursement_requests {
+        bigint id PK "protocolo exibido (#000010)"
+        bigint user_id FK
+        bigint department_id FK "opcional"
+        text justification
+        string status "draft, pending, processing, processed, failed"
+        decimal total_requested "12,2"
+        decimal total_approved "12,2, preenchido pelo Job"
+        decimal total_rejected "12,2, preenchido pelo Job"
+        int approved_count
+        int rejected_count
+        timestamp processed_at
+    }
+    expenses {
+        bigint id PK
+        bigint reimbursement_request_id FK
+        string category
+        string description
+        date expense_date
+        decimal amount "12,2"
+        string receipt_number
+        text notes
+        enum status "pending, approved, rejected"
+        json rejection_reasons "motivos da reprovação"
+    }
+    processing_attempts {
+        bigint id PK
+        bigint reimbursement_request_id FK
+        int attempt "UK com a solicitação"
+        enum status "started, succeeded, failed"
+        text error_message
+        timestamp started_at
+        timestamp finished_at
+    }
+```
+
+- **Integridade:** `user_id` e `department_id` usam `ON DELETE RESTRICT` (não se apaga usuário nem departamento em uso); `expenses` e `processing_attempts` usam `ON DELETE CASCADE`, pois só existem dentro da solicitação.
+- **Índices** pensados nas consultas das telas e do Job: `(user_id, status)` e `(user_id, created_at)` nos filtros da listagem; `(reimbursement_request_id, receipt_number)` na busca de comprovante repetido; `(reimbursement_request_id, status)` nas despesas por resultado.
+- **Idempotência no banco:** a chave única `(reimbursement_request_id, attempt)` impede duas tentativas com o mesmo número, mesmo com dois workers.
+- **Dinheiro:** sempre `decimal(12,2)`, nunca `float`.
+- O Laravel cria ainda `jobs`, `failed_jobs`, `job_batches`, `cache`, `sessions` e `password_reset_tokens`, omitidas do diagrama por serem de infraestrutura.
 
 ## Principais decisões de arquitetura e justificativas
 
