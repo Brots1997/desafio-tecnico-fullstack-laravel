@@ -19,6 +19,12 @@
                 <h3 class="font-semibold text-gray-900">Departamentos</h3>
                 <p class="mt-1 text-sm text-gray-500">Cadastre e mantenha os departamentos usados nas solicitações.</p>
             </a>
+            @can('viewHorizon')
+                <a href="{{ url('horizon') }}" class="block bg-white shadow-sm sm:rounded-lg p-6 hover:shadow-md transition">
+                    <h3 class="font-semibold text-gray-900">Monitoramento das filas</h3>
+                    <p class="mt-1 text-sm text-gray-500">Painel do Horizon: jobs em execução, concluídos e com falha.</p>
+                </a>
+            @endcan
         </div>
     </div>
 </x-app-layout>

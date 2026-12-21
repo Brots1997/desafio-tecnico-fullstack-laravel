@@ -25,6 +25,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Usuário com acesso ao painel do Horizon (HORIZON_ALLOWED_EMAILS). Fora da checagem
+        // abaixo para existir mesmo se o banco já tiver solicitações.
+        $this->user('Operador de Filas', 'admin@example.com', '39053344705');
+
         // Idempotente: rodar db:seed de novo não duplica as solicitações de demonstração.
         if (ReimbursementRequest::exists()) {
             return;

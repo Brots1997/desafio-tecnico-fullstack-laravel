@@ -18,6 +18,8 @@ x-app-env: &app-env
   # precisa ser maior que o timeout do job (120s), senão o job em execução seria reenfileirado
   REDIS_QUEUE_RETRY_AFTER: 180
   SESSION_DRIVER: database
+  # único e-mail com acesso ao painel /horizon (usuário criado pelo seeder)
+  HORIZON_ALLOWED_EMAILS: admin@example.com
   LOG_CHANNEL: stderr
 
 services:
@@ -76,6 +78,16 @@ services:
     build: .
     image: contabilix-app
     command: ["worker"]
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      app:
+        condition: service_healthy
+
+  scheduler:
+    build: .
+    image: contabilix-app
+    command: ["scheduler"]
     restart: unless-stopped
     environment: *app-env
     depends_on:

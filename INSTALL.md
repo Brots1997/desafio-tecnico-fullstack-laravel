@@ -31,7 +31,7 @@ Outros comandos (mesmos nos dois scripts):
 | `run.sh down` | para a aplicação, mantendo os dados do banco |
 | `run.sh reset` | para a aplicação e apaga os dados do banco |
 
-Serviços (`docker-compose.yml`): `db` (MySQL), `redis` (fila e cache), `app` (servidor em :8000), `worker` (`queue:work`, obrigatório: sem ele nada é processado) e `test` (só no perfil de teste). Fuso horário da aplicação: `America/Sao_Paulo` (`APP_TIMEZONE`).
+Serviços (`docker-compose.yml`): `db` (MySQL), `redis` (fila e cache), `app` (servidor em :8000), `worker` (Laravel Horizon, obrigatório: sem ele nada é processado), `scheduler` (`schedule:work`, gera as métricas do painel) e `test` (só no perfil de teste). Fuso horário da aplicação: `America/Sao_Paulo` (`APP_TIMEZONE`).
 
 Observações:
 - Os testes usam SQLite em memória e **não tocam no banco do compose**. O container de teste propositalmente não recebe variáveis `DB_*`.
@@ -41,7 +41,7 @@ Observações:
 
 ## Instalação manual (sem Docker)
 
-Requisitos: PHP 8.3+ com `pdo_mysql`, `pdo_sqlite` e `pcntl`, Composer 2, MySQL 8, Node 22 e **Redis** com a extensão `phpredis` (a fila e o cache usam Redis; veja abaixo como trocar para o banco).
+Requisitos: PHP 8.3+ com `pdo_mysql`, `pdo_sqlite`, `pcntl` e `posix` (o `composer install` exige as duas últimas, por causa do Horizon; no Windows elas não existem: use `composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix` ou, melhor, o Docker), Composer 2, MySQL 8, Node 22 e **Redis** com a extensão `phpredis` (a fila e o cache usam Redis; veja abaixo como trocar para o banco).
 
 ```powershell
 composer install
@@ -61,10 +61,12 @@ php artisan serve
 Em outro terminal, o worker (obrigatório):
 
 ```powershell
-php artisan queue:work
+php artisan horizon
 ```
 
-O `.env.example` já aponta `QUEUE_CONNECTION=redis` e `CACHE_STORE=redis` (ajuste `REDIS_HOST` se o Redis não estiver em `127.0.0.1`). **Sem Redis disponível**, troque no `.env` para `QUEUE_CONNECTION=database`, `CACHE_STORE=database` e acrescente `DB_QUEUE_RETRY_AFTER=180`: funciona do mesmo jeito, usando as tabelas `jobs` e `cache` do MySQL. Sem a extensão Redis o `queue:work` falha com `Class "Redis" not found`.
+**Atenção, Windows sem Docker:** o Horizon **não funciona** (precisa de `pcntl` e `posix`, que o PHP do Windows não tem) e o painel `/horizon` fica indisponível. A fila continua funcionando com `php artisan queue:work`, que processa do mesmo jeito, só sem o monitoramento. Para ter o Horizon no Windows, use o Docker.
+
+O `.env.example` já aponta `QUEUE_CONNECTION=redis` e `CACHE_STORE=redis` (ajuste `REDIS_HOST` se o Redis não estiver em `127.0.0.1`). **Sem Redis disponível**, troque no `.env` para `QUEUE_CONNECTION=database`, `CACHE_STORE=database` e acrescente `DB_QUEUE_RETRY_AFTER=180`: funciona do mesmo jeito, usando as tabelas `jobs` e `cache` do MySQL. Sem a extensão Redis o worker falha com `Class "Redis" not found`. O Horizon só funciona com Redis; com `QUEUE_CONNECTION=database` use `php artisan queue:work`.
 
 ## Dados de demonstração (seeders)
 
@@ -74,6 +76,9 @@ O `.env.example` já aponta `QUEUE_CONNECTION=redis` e `CACHE_STORE=redis` (ajus
 |---|---|---|
 | Ana Souza | ana@example.com | password |
 | Bruno Lima | bruno@example.com | password |
+| Operador de Filas | admin@example.com | password |
+
+O **Operador de Filas** não tem solicitações: existe só para acessar o painel de filas (veja "Monitoramento das filas").
 
 e 4 departamentos mais 5 solicitações em estados diferentes:
 
@@ -89,11 +94,19 @@ O seeder é idempotente: rodar `php artisan db:seed` de novo não duplica as sol
 
 ## Fila
 
-O processamento é assíncrono: o envio só muda o status para `pending` e põe um Job na fila. **Sem worker rodando, nada é processado.** A fila é real (**Redis**, `QUEUE_CONNECTION=redis`); só os testes usam `sync`. Comando do worker: `php artisan queue:work` (no Docker, o serviço `worker`).
+O processamento é assíncrono: o envio só muda o status para `pending` e põe um Job na fila. **Sem worker rodando, nada é processado.** A fila é real (**Redis**, `QUEUE_CONNECTION=redis`); só os testes usam `sync`. Comando do worker: `php artisan horizon` (no Docker, o serviço `worker`), que sobe e supervisiona os processos de `queue:work`.
 
 Configuração do Job (`app/Jobs/ProcessReimbursementJob.php`): 3 tentativas, intervalo de 10s e depois 60s, timeout de 120s. `REDIS_QUEUE_RETRY_AFTER=180` precisa ser maior que o timeout; senão o Redis reenfileiraria um Job ainda em execução.
 
-Para acompanhar a fila: `docker compose logs -f worker` (um Job por linha, com o tempo de execução), `docker compose exec app php artisan queue:failed` (falhas definitivas) e, na aplicação, o histórico de tentativas na tela de detalhes de cada solicitação.
+## Monitoramento das filas (Horizon)
+
+O painel do [Laravel Horizon](https://laravel.com/docs/horizon) fica em **http://localhost:8000/horizon**, com link "Monitoramento das filas" no dashboard. Mostra jobs pendentes, em execução, concluídos e com falha (com a exceção completa e botão para refazer), vazão, tempo de espera e os processos do worker.
+
+**Quem acessa:** só os e-mails listados em `HORIZON_ALLOWED_EMAILS` (separados por vírgula) e autenticados. O padrão, no Docker e no `.env.example`, é `admin@example.com`, usuário criado pelo seeder. Os demais usuários recebem 403 e não veem o link. Lista vazia não libera ninguém. A regra vale em qualquer ambiente: o padrão do Horizon de liberar todos em `local` foi desativado em `HorizonServiceProvider`.
+
+As métricas (tempo médio e vazão por job) são gravadas pelo serviço `scheduler`, a cada 5 minutos, então os gráficos demoram a aparecer depois de subir. Configuração dos workers em `config/horizon.php`: 3 tentativas e timeout de 120 s, iguais aos do Job. O painel mostra o que passa pela fila; o **histórico de tentativas e os motivos de reprovação** continuam nos detalhes de cada solicitação, que é dado do domínio.
+
+Outras formas de acompanhar: `docker compose logs -f worker` e `docker compose exec app php artisan queue:failed`.
 
 ## Endpoints (JSON, sessão autenticada)
 
@@ -168,6 +181,8 @@ Falha técnica é um erro do sistema (banco, exceção), diferente de despesa re
 
    (ou `POST /reimbursements/2/reprocess` logado como Ana). O worker processa, a tentativa 4 fica `succeeded` e a solicitação vira `processed`.
 
+Com a tabela renomeada, a tela de detalhes também não consegue ler as despesas (ela lê a mesma tabela) e mostra a mensagem de erro do banco no alto, já que o Docker roda com `APP_DEBUG=true`. É efeito do jeito de quebrar, não da fila: o status e o histórico de tentativas aparecem normalmente depois de restaurar a tabela, e o botão "Reprocessar" da tela faz o mesmo que o passo 4. Cada Job que esgota as tentativas também fica em `failed_jobs` e na aba "Failed Jobs" do Horizon.
+
 Sem MySQL, o mesmo comportamento é coberto pelo teste `test_falha_tecnica_registra_tentativas_e_permite_reprocessar`, que troca o analisador por um que lança exceção.
 
 ## Modelo de dados
@@ -239,7 +254,7 @@ erDiagram
 - **Camadas com contratos:** `Controller` → `FormRequest` → `DTO` → `Service` → `Repository` (Eloquent). Cada Service e Repository tem uma interface, ligada à implementação em `AppServiceProvider`. Mantém o controller fino, deixa as regras testáveis sem HTTP e permite trocar a implementação.
 - **Validação só na borda:** o `FormRequest` valida o que o usuário envia. O DTO é montado com `$request->validated()`, então campo que não está nas regras nunca chega ao service. Status, dono, totais e resultado da análise **não existem** nos DTOs, regras nem `$fillable` do usuário: só o Job grava. Duas exceções: o `ReimbursementSubmitValidator` valida o rascunho **já salvo** (etapas do wizard e envio, que não é entrada de request) e o `AuthValidator` atende as telas Livewire do Breeze, que não usam FormRequest.
 - **Autorização:** Policies para o dono (`ReimbursementRequestPolicy`, `ExpensePolicy` respondem 404; `UserPolicy`, 403). Regras de **estado** (só editar rascunho, só reprocessar falha) ficam nos services com 409, dentro da transação e depois do lock, para não abrir brecha entre checar e gravar. O dono é checado nas duas camadas de propósito (defesa em profundidade).
-- **Fila Redis, Job fino:** o Job só orquestra (reserva a solicitação, chama o analisador, grava). As regras do RF04 estão em `ExpenseAnalyzerService`, uma classe pura que não acessa banco nem fila, o que a torna trivial de testar. O Redis foi escolhido por ser o driver de fila usual e por permitir o painel Horizon como evolução.
+- **Fila Redis, Job fino:** o Job só orquestra (reserva a solicitação, chama o analisador, grava). As regras do RF04 estão em `ExpenseAnalyzerService`, uma classe pura que não acessa banco nem fila, o que a torna trivial de testar. O Redis foi escolhido por ser o driver de fila usual e por permitir o painel Horizon, que cobre o monitoramento das filas.
 - **Consistência:** `lockForUpdate` na reserva (só quem encontra `pending` processa), transação para despesas, totais e status, `afterCommit` no despacho e tabela `processing_attempts` além de `failed_jobs`, para que o histórico de tentativas apareça na tela e não só no log.
 - **Dinheiro:** `decimal(12,2)` no banco e soma em **centavos inteiros** no código (sem `float`). O valor máximo aceito é 9.999.999.999,99, o que cabe na coluna.
 - **Rascunho no banco:** cada etapa do wizard é validada no servidor e o rascunho persiste, então pode ser retomado em qualquer momento. O protocolo exibido (`#000010`) é o `id` da solicitação.
@@ -255,10 +270,11 @@ erDiagram
 - **Rascunho na listagem:** aparece com `R$ 0,00`, porque o total só é gravado no envio.
 - **Atualização automática:** a listagem só faz polling se carregou com algum item pendente ou em processamento. Não há websockets.
 - **Datas antigas e comprovantes:** o README não define regra para data passada, então não há rejeição. O comprovante repetido é comparado com `trim`, sem ignorar maiúsculas.
-- **Perfis:** não há administrador. Cada usuário só vê as próprias solicitações, e a lista de usuários não traz CPF.
+- **Perfis:** não há papéis (admin/usuário). Cada usuário só vê as próprias solicitações, inclusive quem acessa o Horizon, e a lista de usuários não traz CPF.
 - **Services acoplados a HTTP:** o 404, 403 e 409 saem de `abort()` nos services, o que os prende ao contexto web.
 - **Scripts:** `run.sh` (Linux/macOS) não foi executado em sistemas nativos; o fluxo completo foi validado com `run.ps1` no Windows.
-- **Sem painel de fila:** o acompanhamento da fila é por log, `queue:failed` e pela tela de detalhes.
+- **Horizon só com Docker (ou Linux/macOS):** em Windows sem Docker o painel de filas não funciona; só o `queue:work`. Fora do Docker, as métricas do painel exigem rodar o agendador (`php artisan schedule:work`).
+- **Acesso ao painel por lista de e-mails:** não há perfis de administrador no sistema; só o Horizon usa essa lista.
 
 ## Garantias de consistência (RF07)
 

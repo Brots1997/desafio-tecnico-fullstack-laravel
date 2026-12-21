@@ -15,6 +15,7 @@
 /node_modules
 /public/build
 /public/hot
+/public/vendor/horizon
 /public/storage
 /storage/*.key
 /storage/pail

@@ -301,6 +301,8 @@ class ReimbursementTest extends TestCase
         $this->seed();
         $this->seed(); // idempotente: rodar de novo não duplica
 
+        $this->assertTrue(User::where('email', 'admin@example.com')->exists(), 'usuário do painel Horizon');
+        $this->assertSame(1, User::where('email', 'admin@example.com')->count());
         $ana = User::where('email', 'ana@example.com')->firstOrFail();
         $this->assertSame(5, ReimbursementRequest::whereIn('user_id', User::whereIn('email', ['ana@example.com', 'bruno@example.com'])->pluck('id'))->count());
 
