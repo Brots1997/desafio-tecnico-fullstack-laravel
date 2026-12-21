@@ -9,11 +9,13 @@ use App\Enums\RequestStatus;
 use App\DTOs\ExpenseAnalysisDTO;
 use App\Jobs\ProcessReimbursementJob;
 use App\Models\Department;
+use App\Models\Expense;
 use App\Models\ProcessingAttempt;
 use App\Models\ReimbursementRequest;
 use App\Models\User;
 use App\Services\Contracts\ReimbursementServiceInterface;
 use App\Services\Implementation\ExpenseAnalyzerService;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -272,6 +274,26 @@ class ReimbursementTest extends TestCase
 
         $this->getJson('/reimbursements?status=&department_id=&perPage=')->assertOk();
         $this->getJson('/expenses?reimbursement_request_id=')->assertStatus(422)->assertJsonValidationErrors(['reimbursement_request_id']);
+    }
+
+    public function test_data_futura_considera_o_dia_do_usuario_no_fuso_do_brasil(): void
+    {
+        $this->assertSame('America/Sao_Paulo', config('app.timezone'));
+
+        // 20/12 às 22h em Brasília já é 21/12 em UTC: despesa de "amanhã" (21/12) é data futura.
+        Carbon::setTestNow(Carbon::create(2026, 12, 21, 1, 0, 0, 'UTC')->setTimezone(config('app.timezone')));
+        Queue::fake();
+
+        $id = $this->createDraft();
+        $amanha = $this->addExpense($id, ['expense_date' => '2026-12-21'])->assertCreated()->json('id');
+        $hoje = $this->addExpense($id, ['expense_date' => '2026-12-20'])->assertCreated()->json('id');
+        $this->postJson("/reimbursements/{$id}/submit")->assertStatus(202);
+        $this->runJob($id);
+
+        $this->assertSame(['future_date'], Expense::find($amanha)->rejection_reasons);
+        $this->assertSame(ExpenseStatus::APPROVED, Expense::find($hoje)->status);
+
+        Carbon::setTestNow();
     }
 
     // ----------------------------- regras de negócio e cálculo dos totais
