@@ -128,12 +128,12 @@ Solicitação ou despesa de outro usuário responde 404 (para não revelar que e
 
 ## Telas
 
-Entre em `http://localhost:8000`, faça login e use o menu:
+Entre em `http://localhost:8000` (a raiz redireciona para `/login`). Quem ainda não tem conta usa o link **Criar conta** da própria tela de login (`/register`: nome, e-mail, CPF e senha). Depois, use o menu:
 
 | Tela | URL | O que tem |
 |---|---|---|
 | Solicitações | `/app/reimbursements` | listagem, filtros (situação e período de criação), paginação, atualização automática enquanto houver item em processamento, "Continuar" nos rascunhos, "Reprocessar" nas falhas |
-| Nova solicitação | `/app/reimbursements/new` | wizard de 3 etapas (identificação, despesas, revisão). O rascunho é salvo no banco; `/app/reimbursements/{id}/wizard` retoma de onde parou |
+| Nova solicitação | `/app/reimbursements/new` | wizard de 3 etapas (identificação, despesas, revisão). O rascunho é salvo no banco; `/app/reimbursements/{id}/wizard` retoma de onde parou. A categoria da despesa é um select com 6 opções fixas (Transporte, Alimentação, Hospedagem, Material, Eventos, Educação) |
 | Detalhes | `/app/reimbursements/{id}` | resultado da análise, totais consolidados, motivo de cada reprovação, histórico de tentativas, acompanhamento em tempo real |
 | Departamentos | `/app/departments` | cadastro (criar, editar, excluir; não exclui departamento em uso) |
 
@@ -223,7 +223,7 @@ erDiagram
     expenses {
         bigint id PK
         bigint reimbursement_request_id FK
-        string category
+        enum category "Transporte, Alimentação, Hospedagem, Material, Eventos, Educação"
         string description
         date expense_date
         decimal amount "12,2"
@@ -257,6 +257,7 @@ erDiagram
 - **Fila Redis, Job fino:** o Job só orquestra (reserva a solicitação, chama o analisador, grava). As regras do RF04 estão em `ExpenseAnalyzerService`, uma classe pura que não acessa banco nem fila, o que a torna trivial de testar. O Redis foi escolhido por ser o driver de fila usual e por permitir o painel Horizon, que cobre o monitoramento das filas.
 - **Consistência:** `lockForUpdate` na reserva (só quem encontra `pending` processa), transação para despesas, totais e status, `afterCommit` no despacho e tabela `processing_attempts` além de `failed_jobs`, para que o histórico de tentativas apareça na tela e não só no log.
 - **Dinheiro:** `decimal(12,2)` no banco e soma em **centavos inteiros** no código (sem `float`). O valor máximo aceito é 9.999.999.999,99, o que cabe na coluna.
+- **Categoria como enum:** as categorias são fixas e vivem no `App\Enums\CategoryExpenses`. O mesmo enum alimenta o select do wizard, a validação (`Rule::enum`, 422 para qualquer outro valor) e a coluna `enum` do banco. Sem tabela nem CRUD de categorias; para mudar a lista, altere o enum e crie uma migration. Atenção: a migration que converte a coluna falha se já existirem despesas com texto livre, então em um banco antigo use `.\scripts\run.ps1 reset` (ou `migrate:fresh --seed`).
 - **Rascunho no banco:** cada etapa do wizard é validada no servidor e o rascunho persiste, então pode ser retomado em qualquer momento. O protocolo exibido (`#000010`) é o `id` da solicitação.
 - **Regras de reprovação só na análise:** valor acima de R$ 500, data posterior ao processamento e comprovante repetido **não** impedem o cadastro nem o envio; a despesa é reprovada, com os motivos, no Job. O README diz que o resultado fica consultável.
 - **Fuso horário:** `America/Sao_Paulo`. "Data posterior à data do processamento" compara o dia do usuário no Brasil, não o dia em UTC.

@@ -88,7 +88,12 @@
                         <div class="grid gap-3 sm:grid-cols-2">
                             <div>
                                 <x-input-label for="category" value="Categoria *" />
-                                <x-text-input id="category" type="text" class="block mt-1 w-full" x-model="form.category" maxlength="100" />
+                                <select id="category" x-model="form.category" class="block mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
+                                    <option value="">Selecione...</option>
+                                    @foreach (\App\Enums\CategoryExpenses::cases() as $category)
+                                        <option value="{{ $category->value }}">{{ $category->value }}</option>
+                                    @endforeach
+                                </select>
                                 <p class="mt-1 text-sm text-red-600" x-show="error('category')" x-text="error('category')"></p>
                             </div>
                             <div>

@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Expense;
 
+use App\Enums\CategoryExpenses;
 use App\Models\Expense;
 use App\Models\ReimbursementRequest;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class StoreExpenseRequest extends FormRequest
 {
@@ -28,7 +30,7 @@ class StoreExpenseRequest extends FormRequest
     {
         return [
             'reimbursement_request_id' => 'required|integer|exists:reimbursement_requests,id',
-            'category' => 'required|string|max:100',
+            'category' => ['required', Rule::enum(CategoryExpenses::class)],
             'description' => 'required|string|max:255',
             'expense_date' => 'required|date',
             'amount' => 'required|numeric|gt:0|decimal:0,2|max:9999999999.99',
@@ -42,7 +44,7 @@ class StoreExpenseRequest extends FormRequest
         return [
             'reimbursement_request_id.required' => 'reimbursement_request_id é obrigatório.',
             'category.required' => 'Informe a categoria.',
-            'category.max' => 'A categoria deve ter no máximo 100 caracteres.',
+            'category.enum' => 'Selecione uma categoria válida.',
             'description.required' => 'Informe a descrição.',
             'description.max' => 'A descrição deve ter no máximo 255 caracteres.',
             'expense_date.required' => 'Informe a data da despesa.',

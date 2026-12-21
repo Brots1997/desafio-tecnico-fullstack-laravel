@@ -242,7 +242,7 @@ class ReimbursementTest extends TestCase
         $this->putJson("/reimbursements/{$id}", ['justification' => 'mudou'])->assertStatus(409);
         $this->deleteJson("/reimbursements/{$id}")->assertStatus(409);
         $this->addExpense($id)->assertStatus(409);
-        $this->putJson("/expenses/{$expenseId}", ['category' => 'mudou'])->assertStatus(409);
+        $this->putJson("/expenses/{$expenseId}", ['category' => 'Material'])->assertStatus(409);
         $this->deleteJson("/expenses/{$expenseId}")->assertStatus(409);
     }
 
@@ -417,7 +417,7 @@ class ReimbursementTest extends TestCase
         $this->postJson("/reimbursements/{$submittedId}/reprocess")->assertNotFound();
 
         $this->getJson("/expenses/{$expenseId}")->assertNotFound();
-        $this->putJson("/expenses/{$expenseId}", ['category' => 'invasão'])->assertNotFound();
+        $this->putJson("/expenses/{$expenseId}", ['category' => 'Material'])->assertNotFound();
         $this->deleteJson("/expenses/{$expenseId}")->assertNotFound();
         $this->addExpense($id)->assertNotFound();
         $this->getJson("/expenses?reimbursement_request_id={$id}")->assertNotFound();

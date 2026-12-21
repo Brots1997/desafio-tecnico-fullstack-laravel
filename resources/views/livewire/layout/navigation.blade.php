@@ -39,6 +39,11 @@ new class extends Component
                     <x-nav-link :href="route('pages.departments')" :active="request()->routeIs('pages.departments')" wire:navigate>
                         Departamentos
                     </x-nav-link>
+                    @can('viewHorizon')
+                        <x-nav-link :href="url('horizon')">
+                            Filas
+                        </x-nav-link>
+                    @endcan
                 </div>
             </div>
 
@@ -96,6 +101,11 @@ new class extends Component
             <x-responsive-nav-link :href="route('pages.departments')" :active="request()->routeIs('pages.departments')" wire:navigate>
                 Departamentos
             </x-responsive-nav-link>
+            @can('viewHorizon')
+                <x-responsive-nav-link :href="url('horizon')">
+                    Filas
+                </x-responsive-nav-link>
+            @endcan
         </div>
 
         <!-- Responsive Settings Options -->

@@ -37,7 +37,9 @@ class HorizonAccessTest extends TestCase
     public function test_usuario_liberado_por_email_acessa_o_painel(): void
     {
         $this->actingAs(User::factory()->create(['email' => 'admin@example.com']))
-            ->get('/horizon')->assertOk();
+            ->get('/horizon')->assertOk()
+            ->assertSee('Voltar ao sistema')
+            ->assertSee('href="'.url('dashboard').'"', false);
     }
 
     public function test_lista_vazia_nao_libera_ninguem(): void
@@ -55,5 +57,16 @@ class HorizonAccessTest extends TestCase
 
         $this->actingAs(User::factory()->create(['email' => 'admin@example.com']))
             ->get('/dashboard')->assertOk()->assertSee('Monitoramento das filas');
+    }
+
+    public function test_link_do_menu_so_aparece_para_quem_tem_acesso(): void
+    {
+        $link = 'href="'.url('horizon').'"';
+
+        $this->actingAs(User::factory()->create(['email' => 'ana@example.com']))
+            ->get('/app/departments')->assertOk()->assertDontSee($link, false);
+
+        $this->actingAs(User::factory()->create(['email' => 'admin@example.com']))
+            ->get('/app/departments')->assertOk()->assertSee($link, false);
     }
 }

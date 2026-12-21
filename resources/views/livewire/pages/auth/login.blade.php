@@ -74,4 +74,13 @@ new #[Layout('layouts.guest')] class extends Component
             </x-primary-button>
         </div>
     </form>
+
+    @if (Route::has('register'))
+        <p class="mt-6 text-center text-sm text-gray-600">
+            Ainda não tem conta?
+            <a href="{{ route('register') }}" wire:navigate class="underline font-medium text-indigo-600 hover:text-indigo-800 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                Criar conta
+            </a>
+        </p>
+    @endif
 </div>

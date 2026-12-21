@@ -218,7 +218,7 @@ class ListingTest extends TestCase
         $request = $this->makeRequest('draft', '2026-12-01 10:00:00');
         foreach (['100.00', '300.00', '700.00'] as $i => $amount) {
             Expense::create([
-                'reimbursement_request_id' => $request->id, 'category' => 'x', 'description' => 'x',
+                'reimbursement_request_id' => $request->id, 'category' => 'Transporte', 'description' => 'x',
                 'expense_date' => '2026-12-01', 'amount' => $amount, 'receipt_number' => "N{$i}",
             ]);
         }

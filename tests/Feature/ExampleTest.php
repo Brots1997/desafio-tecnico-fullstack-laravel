@@ -7,13 +7,16 @@ use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_a_rota_raiz_redireciona_para_o_login(): void
     {
-        $response = $this->get('/');
+        $this->get('/')->assertRedirect('/login');
+    }
 
-        $response->assertStatus(200);
+    public function test_tela_de_login_tem_link_para_criar_conta(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Ainda não tem conta?')
+            ->assertSee(route('register'), false);
     }
 }

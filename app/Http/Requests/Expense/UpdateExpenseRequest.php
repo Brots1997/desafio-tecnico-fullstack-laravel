@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests\Expense;
 
+use App\Enums\CategoryExpenses;
 use App\Models\Expense;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class UpdateExpenseRequest extends FormRequest
 {
@@ -20,7 +22,7 @@ class UpdateExpenseRequest extends FormRequest
         return [
             // a despesa não troca de solicitação
             'reimbursement_request_id' => 'prohibited',
-            'category' => 'sometimes|string|max:100',
+            'category' => ['sometimes', Rule::enum(CategoryExpenses::class)],
             'description' => 'sometimes|string|max:255',
             'expense_date' => 'sometimes|date',
             'amount' => 'sometimes|numeric|gt:0|decimal:0,2|max:9999999999.99',
@@ -33,7 +35,7 @@ class UpdateExpenseRequest extends FormRequest
     {
         return [
             'reimbursement_request_id.prohibited' => 'A despesa não pode ser movida para outra solicitação.',
-            'category.max' => 'A categoria deve ter no máximo 100 caracteres.',
+            'category.enum' => 'Selecione uma categoria válida.',
             'description.max' => 'A descrição deve ter no máximo 255 caracteres.',
             'expense_date.date' => 'Informe uma data válida.',
             'amount.numeric' => 'O valor deve ser numérico.',

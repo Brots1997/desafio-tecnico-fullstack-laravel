@@ -127,15 +127,45 @@ class FormRequestsTest extends TestCase
         $id = $this->postJson('/expenses', $this->expense())->assertCreated()->json('id');
 
         $this->assertSame(['reimbursement_request_id'], $this->errors($this->putJson("/expenses/{$id}", ['reimbursement_request_id' => $this->request->id])));
-        $this->putJson("/expenses/{$id}", ['category' => 'Nova'])->assertOk();
+        $this->putJson("/expenses/{$id}", ['category' => 'Material'])->assertOk();
     }
 
     private function expense(array $overrides = []): array
     {
         return $overrides + [
-            'reimbursement_request_id' => $this->request->id, 'category' => 'A', 'description' => 'B',
+            'reimbursement_request_id' => $this->request->id, 'category' => 'Transporte', 'description' => 'B',
             'expense_date' => '2026-12-01', 'amount' => '10.00', 'receipt_number' => 'N1',
         ];
+    }
+
+    public function test_categoria_da_despesa_precisa_ser_uma_das_listadas(): void
+    {
+        $id = $this->postJson('/expenses', $this->expense())->assertCreated()->json('id');
+
+        // cada categoria do enum é aceita
+        foreach (\App\Enums\CategoryExpenses::cases() as $category) {
+            $this->postJson('/expenses', $this->expense(['category' => $category->value, 'receipt_number' => $category->name]))->assertCreated();
+        }
+
+        // texto livre, vazio e tipo errado são recusados no cadastro, na edição e no filtro
+        foreach (['Viagem', 'transporte', '', ['Transporte']] as $invalid) {
+            $this->assertSame(['category'], $this->errors($this->postJson('/expenses', $this->expense(['category' => $invalid]))), json_encode($invalid));
+            $this->assertSame(['category'], $this->errors($this->putJson("/expenses/{$id}", ['category' => $invalid])), json_encode($invalid));
+        }
+        $this->assertSame(['category'], $this->errors($this->fetch('/expenses', ['reimbursement_request_id' => $this->request->id, 'category' => 'Viagem'])));
+        $this->assertSame('Selecione uma categoria válida.', $this->postJson('/expenses', $this->expense(['category' => 'Viagem']))->json('errors.category.0'));
+
+        $this->fetch('/expenses', ['reimbursement_request_id' => $this->request->id, 'category' => 'Material'])->assertOk();
+    }
+
+    public function test_wizard_oferece_as_categorias_em_um_select(): void
+    {
+        $page = $this->get('/app/reimbursements/new')->assertOk();
+
+        $page->assertSee('<select id="category"', false);
+        foreach (\App\Enums\CategoryExpenses::cases() as $category) {
+            $page->assertSee('<option value="'.$category->value.'">', false);
+        }
     }
 
     public function test_despesa_post_exige_campos_e_valor_valido(): void
