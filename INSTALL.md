@@ -100,7 +100,7 @@ Configuração do Job (`app/Jobs/ProcessReimbursementJob.php`): 3 tentativas, in
 
 ## Monitoramento das filas (Horizon)
 
-O painel do [Laravel Horizon](https://laravel.com/docs/horizon) fica em **http://localhost:8000/horizon**, com link "Monitoramento das filas" no dashboard. Mostra jobs pendentes, em execução, concluídos e com falha (com a exceção completa e botão para refazer), vazão, tempo de espera e os processos do worker.
+O painel do [Laravel Horizon](https://laravel.com/docs/horizon) fica em **http://localhost:8000/horizon**, com link "Monitoramento das filas" no dashboard e o item **Filas** no menu superior (só aparece para quem tem acesso). Dentro do painel, o botão "← Voltar ao sistema" leva de volta ao dashboard. Mostra jobs pendentes, em execução, concluídos e com falha (com a exceção completa e botão para refazer), vazão, tempo de espera e os processos do worker.
 
 **Quem acessa:** só os e-mails listados em `HORIZON_ALLOWED_EMAILS` (separados por vírgula) e autenticados. O padrão, no Docker e no `.env.example`, é `admin@example.com`, usuário criado pelo seeder. Os demais usuários recebem 403 e não veem o link. Lista vazia não libera ninguém. A regra vale em qualquer ambiente: o padrão do Horizon de liberar todos em `local` foi desativado em `HorizonServiceProvider`.
 
