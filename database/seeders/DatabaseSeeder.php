@@ -123,12 +123,17 @@ class DatabaseSeeder extends Seeder
 
         foreach ($request->expenses as $expense) {
             $expense->forceFill([
-                'status' => $result['expenses'][$expense->id]['status'],
-                'rejection_reasons' => $result['expenses'][$expense->id]['reasons'] ?: null,
+                'status' => $result->results[$expense->id]['status'],
+                'rejection_reasons' => $result->results[$expense->id]['reasons'] ?: null,
             ])->save();
         }
 
-        $request->forceFill($result["totals"] + [
+        $request->forceFill([
+            'total_requested' => $result->total_requested,
+            'total_approved' => $result->total_approved,
+            'total_rejected' => $result->total_rejected,
+            'approved_count' => $result->approved_count,
+            'rejected_count' => $result->rejected_count,
             'status' => RequestStatus::PROCESSED,
             'processed_at' => $processedAt,
         ])->save();

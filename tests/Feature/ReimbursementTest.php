@@ -296,6 +296,22 @@ class ReimbursementTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_seeders_populam_o_banco_de_demonstracao(): void
+    {
+        $this->seed();
+        $this->seed(); // idempotente: rodar de novo não duplica
+
+        $ana = User::where('email', 'ana@example.com')->firstOrFail();
+        $this->assertSame(5, ReimbursementRequest::whereIn('user_id', User::whereIn('email', ['ana@example.com', 'bruno@example.com'])->pluck('id'))->count());
+
+        // exemplo do README: 1350 / 650 / 700, 3 aprovadas e 1 reprovada
+        $exemplo = ReimbursementRequest::where('user_id', $ana->id)->where('status', RequestStatus::PROCESSED)->firstOrFail();
+        $this->assertSame(['1350.00', '650.00', '700.00', 3, 1], [
+            $exemplo->total_requested, $exemplo->total_approved, $exemplo->total_rejected,
+            $exemplo->approved_count, $exemplo->rejected_count,
+        ]);
+    }
+
     // ----------------------------- regras de negócio e cálculo dos totais
 
     public function test_processamento_aplica_as_regras_e_calcula_os_totais_do_readme(): void
