@@ -2,7 +2,7 @@
 
 namespace App\Validators;
 
-use App\Enums\CrudRules;
+use App\Http\Requests\User\StoreUserRequest;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -10,21 +10,14 @@ use Illuminate\Validation\Rules\Password;
 /**
  * Validação das telas de autenticação e perfil (Breeze/Livewire).
  *
- * Mantém a regra do projeto: toda validação que gera 422 mora na camada Validators.
- * O cadastro reaproveita as regras do UserValidator (nome, e-mail, CPF, senha).
+ * As telas do Breeze são componentes Livewire, que não usam FormRequest; por isso
+ * esta classe existe. O cadastro reaproveita as regras do StoreUserRequest (nome, e-mail, CPF, senha).
  * Cada método devolve só os dados validados ou lança ValidationException, que o
  * Livewire converte nos erros do formulário.
  */
 class AuthValidator
 {
-    private UserValidator $userValidator;
-
-    public function __construct(UserValidator $userValidator)
-    {
-        $this->userValidator = $userValidator;
-    }
-
-    /** Cadastro: mesmas regras de POST /users, mais a confirmação de senha. */
+    /** Cadastro: mesmas regras de POST /users (StoreUserRequest), mais a confirmação de senha. */
     public function register(array $data): array
     {
         // aceita CPF com ou sem máscara; grava só os dígitos
@@ -32,7 +25,7 @@ class AuthValidator
             $data['cpf'] = preg_replace('/\D/', '', $data['cpf']);
         }
 
-        $rules = $this->userValidator->rules(CrudRules::POST);
+        $rules = (new StoreUserRequest)->rules();
         $rules['password'][] = 'confirmed';
 
         return Validator::make($data, $rules)->validate();

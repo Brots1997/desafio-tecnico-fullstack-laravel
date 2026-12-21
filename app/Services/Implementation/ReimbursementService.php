@@ -3,31 +3,25 @@
 namespace App\Services\Implementation;
 
 use App\DTOs\ReimbursementDTO;
-use App\Enums\CrudRules;
 use App\Enums\RequestStatus;
 use App\Models\ReimbursementRequest;
 use App\Repositories\Contracts\ReimbursementRepositoryInterface;
 use App\Services\Contracts\ReimbursementServiceInterface;
-use App\Validators\ReimbursementValidator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class ReimbursementService implements ReimbursementServiceInterface
 {
     private ReimbursementRepositoryInterface $reimbursementRepository;
-    private ReimbursementValidator $reimbursementValidator;
     public function __construct(
-        ReimbursementRepositoryInterface $reimbursementRepository,
-        ReimbursementValidator $reimbursementValidator
+        ReimbursementRepositoryInterface $reimbursementRepository
     ){
         $this->reimbursementRepository = $reimbursementRepository;
-        $this->reimbursementValidator = $reimbursementValidator;
     }
 
     public function list(ReimbursementDTO $reimbursementDTO): Collection|LengthAwarePaginator
     {
         $this->authorizeOwnerOf($reimbursementDTO->user_id);
-        $this->reimbursementValidator->validate(CrudRules::GET, $reimbursementDTO);
         return $this->reimbursementRepository->list($reimbursementDTO);
     }
 
@@ -48,7 +42,6 @@ class ReimbursementService implements ReimbursementServiceInterface
     public function create(ReimbursementDTO $reimbursementDTO): ReimbursementRequest
     {
         $this->authorizeOwnerOf($reimbursementDTO->user_id);
-        $this->reimbursementValidator->validate(CrudRules::POST, $reimbursementDTO);
         return $this->reimbursementRepository->create($reimbursementDTO);
     }
 
@@ -56,7 +49,6 @@ class ReimbursementService implements ReimbursementServiceInterface
     {
         $reimbursement = $this->findEditableById($id);
 
-        $this->reimbursementValidator->validate(CrudRules::PUT, $reimbursementDTO);
         return $this->reimbursementRepository->update($reimbursementDTO, $reimbursement);
     }
 

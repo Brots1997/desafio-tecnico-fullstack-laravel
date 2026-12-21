@@ -4,30 +4,25 @@ namespace App\Services\Implementation;
 
 use App\DTOs\ExpenseAsyncDTO;
 use App\DTOs\ExpenseDTO;
-use App\Enums\CrudRules;
 use App\Enums\RequestStatus;
 use App\Models\Expense;
 use App\Repositories\Contracts\ExpenseRepositoryInterface;
 use App\Services\Contracts\ExpenseServiceInterface;
 use App\Services\Contracts\ReimbursementServiceInterface;
-use App\Validators\ExpenseValidator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class ExpenseService implements ExpenseServiceInterface
 {
     private ExpenseRepositoryInterface $expenseRepository;
-    private ExpenseValidator $expenseValidator;
     private ReimbursementServiceInterface $reimbursementService;
-    public function __construct(ExpenseRepositoryInterface $expenseRepository, ExpenseValidator $validator, ReimbursementServiceInterface $reimbursementService){
+    public function __construct(ExpenseRepositoryInterface $expenseRepository, ReimbursementServiceInterface $reimbursementService){
         $this->expenseRepository = $expenseRepository;
-        $this->expenseValidator = $validator;
         $this->reimbursementService = $reimbursementService;
     }
 
     public function list(ExpenseDTO $expenseDTO): Collection|LengthAwarePaginator
     {
-        $this->expenseValidator->validate(CrudRules::GET, $expenseDTO);
         $this->reimbursementService->findById((int) $expenseDTO->reimbursement_request_id);
 
         return $this->expenseRepository->list($expenseDTO);
@@ -35,7 +30,6 @@ class ExpenseService implements ExpenseServiceInterface
 
     public function create(ExpenseDTO $expenseDTO): Expense
     {
-        $this->expenseValidator->validate(CrudRules::POST, $expenseDTO);
         $this->authorizeEditable((int) $expenseDTO->reimbursement_request_id);
 
         return $this->expenseRepository->create($expenseDTO);
@@ -55,7 +49,6 @@ class ExpenseService implements ExpenseServiceInterface
         $expense = $this->expenseRepository->findById($id);
         $this->authorizeEditable($expense->reimbursement_request_id);
 
-        $this->expenseValidator->validate(CrudRules::PUT, $expenseDTO);
         return $this->expenseRepository->update($expenseDTO, $expense);
     }
 

@@ -3,22 +3,17 @@
 namespace App\Services\Implementation;
 
 use App\DTOs\UserDTO;
-use App\Enums\CrudRules;
 use App\Models\User;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Services\Contracts\UserServiceInterface;
-use App\Validators\UserValidator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class UserService implements UserServiceInterface
 {
     private UserRepositoryInterface $userRepository;
-    private UserValidator $userValidator;
-    public function __construct(UserRepositoryInterface $userRepository, UserValidator $userValidator){
+    public function __construct(UserRepositoryInterface $userRepository){
         $this->userRepository = $userRepository;
-        $this->userValidator = $userValidator;
-
     }
 
     /**
@@ -27,7 +22,6 @@ class UserService implements UserServiceInterface
      */
     public function list(UserDTO $userDTO): Collection|LengthAwarePaginator
     {
-        $this->userValidator->validate(CrudRules::GET, $userDTO);
         return $this->userRepository->list($userDTO);
     }
 
@@ -47,7 +41,6 @@ class UserService implements UserServiceInterface
      */
     public function create(UserDTO $userDTO): User
     {
-        $this->userValidator->validate(CrudRules::POST, $userDTO);
         return $this->userRepository->create($userDTO);
     }
 
@@ -59,7 +52,6 @@ class UserService implements UserServiceInterface
     public function update(UserDTO $userDTO, int $id): User
     {
         $this->authorizeSelf($id);
-        $this->userValidator->ignoring($id)->validate(CrudRules::PUT, $userDTO);
         $user = $this->userRepository->findById($id);
         return $this->userRepository->update($userDTO, $user);
     }

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\DTOs\DepartmentDTO;
+use App\Http\Requests\Department\IndexDepartmentRequest;
+use App\Http\Requests\Department\StoreDepartmentRequest;
+use App\Http\Requests\Department\UpdateDepartmentRequest;
 use App\Services\Contracts\DepartmentServiceInterface;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 class DepartmentController extends Controller
@@ -22,12 +24,12 @@ class DepartmentController extends Controller
     }
 
     /**
-     * @param Request $request
+     * @param IndexDepartmentRequest $request
      * @return JsonResponse
      */
-    public function list(Request $request): JsonResponse
+    public function list(IndexDepartmentRequest $request): JsonResponse
     {
-        $dto = DepartmentDTO::fromArray($request->only(['name', 'created_at', 'updated_at', 'perPage']));
+        $dto = DepartmentDTO::fromArray($request->validated());
 
         return response()->json($this->departmentService->list($dto));
     }
@@ -42,24 +44,24 @@ class DepartmentController extends Controller
     }
 
     /**
-     * @param Request $request
+     * @param StoreDepartmentRequest $request
      * @return JsonResponse
      */
-    public function create(Request $request): JsonResponse
+    public function create(StoreDepartmentRequest $request): JsonResponse
     {
-        $dto = DepartmentDTO::fromArray($request->only(['name']));
+        $dto = DepartmentDTO::fromArray($request->validated());
 
         return response()->json($this->departmentService->create($dto), 201);
     }
 
     /**
      * @param int $id
-     * @param Request $request
+     * @param UpdateDepartmentRequest $request
      * @return JsonResponse
      */
-    public function update(int $id, Request $request): JsonResponse
+    public function update(int $id, UpdateDepartmentRequest $request): JsonResponse
     {
-        $dto = DepartmentDTO::fromArray($request->only(['name']));
+        $dto = DepartmentDTO::fromArray($request->validated());
 
         return response()->json($this->departmentService->update($dto, $id));
     }

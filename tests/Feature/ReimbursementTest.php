@@ -248,18 +248,30 @@ class ReimbursementTest extends TestCase
     {
         $id = $this->createDraft();
         $other = User::factory()->create();
-        $service = app(ReimbursementServiceInterface::class);
 
         foreach ([['user_id' => $other->id], ['status' => 'processed'], ['total_approved' => '999.00']] as $data) {
-            try {
-                $service->update(ReimbursementDTO::fromArray($data), $id);
-                $this->fail('A alteração deveria ter sido recusada.');
-            } catch (ValidationException) {
-                // recusado pelo validator (422)
-            }
+            // recusado pelo UpdateReimbursementRequest (422)
+            $this->putJson("/reimbursements/{$id}", $data)->assertStatus(422);
         }
 
         $this->assertDatabaseHas('reimbursement_requests', ['id' => $id, 'user_id' => $this->user->id, 'status' => 'draft']);
+    }
+
+    public function test_valor_acima_do_limite_da_coluna_e_recusado_com_422(): void
+    {
+        $id = $this->createDraft();
+
+        $this->addExpense($id, ['amount' => '99999999999999'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['amount']);
+    }
+
+    public function test_filtros_vazios_da_listagem_sao_ignorados(): void
+    {
+        $this->createDraft();
+
+        $this->getJson('/reimbursements?status=&department_id=&perPage=')->assertOk();
+        $this->getJson('/expenses?reimbursement_request_id=')->assertStatus(422)->assertJsonValidationErrors(['reimbursement_request_id']);
     }
 
     // ----------------------------- regras de negócio e cálculo dos totais

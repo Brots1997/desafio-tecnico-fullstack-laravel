@@ -4,11 +4,16 @@ namespace App\Http\Controllers;
 
 use App\DTOs\ReimbursementDTO;
 use App\Enums\RequestStatus;
+use App\Http\Requests\Reimbursement\IndexReimbursementRequest;
+use App\Http\Requests\Reimbursement\StoreReimbursementRequest;
+use App\Http\Requests\Reimbursement\UpdateReimbursementRequest;
+use App\Models\ReimbursementRequest;
 use App\Services\Contracts\ReimbursementServiceInterface;
 use App\Services\Contracts\ReimbursementSubmissionServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 class ReimbursementController extends Controller
 {
@@ -62,13 +67,13 @@ class ReimbursementController extends Controller
     }
 
     /**
-     * @param Request $request
+     * @param IndexReimbursementRequest $request
      * @return JsonResponse
      */
-    public function list(Request $request): JsonResponse
+    public function list(IndexReimbursementRequest $request): JsonResponse
     {
         $dto = ReimbursementDTO::fromArray(
-            $request->only(['department_id', 'status', 'processed_at', 'created_at', 'updated_at', 'perPage'])
+            $request->validated()
             + ['user_id' => auth()->id()]
         );
 
@@ -81,17 +86,19 @@ class ReimbursementController extends Controller
      */
     public function show(int $id): JsonResponse
     {
+        Gate::authorize('view', ReimbursementRequest::findOrFail($id));
+
         return response()->json($this->reimbursementService->findById($id)->load('attempts'));
     }
 
     /**
-     * @param Request $request
+     * @param StoreReimbursementRequest $request
      * @return JsonResponse
      */
-    public function create(Request $request): JsonResponse
+    public function create(StoreReimbursementRequest $request): JsonResponse
     {
         $dto = ReimbursementDTO::fromArray(
-            $request->only(['department_id', 'justification'])
+            $request->validated()
             + ['user_id' => auth()->id()]
         );
 
@@ -100,12 +107,12 @@ class ReimbursementController extends Controller
 
     /**
      * @param int $id
-     * @param Request $request
+     * @param UpdateReimbursementRequest $request
      * @return JsonResponse
      */
-    public function update(int $id, Request $request): JsonResponse
+    public function update(int $id, UpdateReimbursementRequest $request): JsonResponse
     {
-        $dto = ReimbursementDTO::fromArray($request->only(['department_id', 'justification']));
+        $dto = ReimbursementDTO::fromArray($request->validated());
 
         return response()->json($this->reimbursementService->update($dto, $id));
     }
@@ -116,6 +123,8 @@ class ReimbursementController extends Controller
      */
     public function delete(int $id): Response
     {
+        Gate::authorize('delete', ReimbursementRequest::findOrFail($id));
+
         $this->reimbursementService->delete($id);
 
         return response()->noContent();
@@ -124,18 +133,24 @@ class ReimbursementController extends Controller
     /** Valida no servidor uma etapa do wizard (1 a 3) sobre o rascunho salvo. */
     public function validateStep(int $id, int $step): JsonResponse
     {
+        Gate::authorize('submit', ReimbursementRequest::findOrFail($id));
+
         return response()->json($this->submissionService->validateStep($id, $step));
     }
 
     /** Envia o rascunho para processamento. 202: aceito, será processado pela fila. */
     public function submit(int $id): JsonResponse
     {
+        Gate::authorize('submit', ReimbursementRequest::findOrFail($id));
+
         return response()->json($this->submissionService->submit($id), 202);
     }
 
     /** Reprocessa uma solicitação com falha definitiva. */
     public function reprocess(int $id): JsonResponse
     {
+        Gate::authorize('reprocess', ReimbursementRequest::findOrFail($id));
+
         return response()->json($this->submissionService->reprocess($id), 202);
     }
 }

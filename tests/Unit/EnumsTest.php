@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use App\Enums\AttemptStatus;
-use App\Enums\CrudRules;
 use App\Enums\ExpenseStatus;
 use App\Enums\RejectionReason;
 use App\Enums\RequestStatus;
@@ -42,11 +41,6 @@ class EnumsTest extends TestCase
             $this->assertNotSame('', $status->label());
         }
         $this->assertCount(3, AttemptStatus::cases());
-    }
-
-    public function test_verbos_do_crud(): void
-    {
-        $this->assertSame(['GET', 'POST', 'PUT', 'DELETE', 'PATCH'], array_map(fn ($c) => $c->value, CrudRules::cases()));
     }
 
     public function test_valores_do_banco_viram_enum(): void

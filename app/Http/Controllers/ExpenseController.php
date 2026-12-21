@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\DTOs\ExpenseDTO;
+use App\Http\Requests\Expense\IndexExpenseRequest;
+use App\Http\Requests\Expense\StoreExpenseRequest;
+use App\Http\Requests\Expense\UpdateExpenseRequest;
+use App\Models\Expense;
 use App\Services\Contracts\ExpenseServiceInterface;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Response;
 
 class ExpenseController extends Controller
@@ -18,15 +22,12 @@ class ExpenseController extends Controller
     public function index(){}
 
     /**
-     * @param Request $request
+     * @param IndexExpenseRequest $request
      * @return JsonResponse
      */
-    public function list(Request $request): JsonResponse
+    public function list(IndexExpenseRequest $request): JsonResponse
     {
-        $dto = ExpenseDTO::fromArray($request->only([
-            'reimbursement_request_id', 'category', 'description', 'expense_date', 'amount',
-            'receipt_number', 'created_at', 'updated_at', 'perPage',
-        ]));
+        $dto = ExpenseDTO::fromArray($request->validated());
 
         return response()->json($this->expenseService->list($dto));
     }
@@ -37,33 +38,30 @@ class ExpenseController extends Controller
      */
     public function show(int $id): JsonResponse
     {
+        Gate::authorize('view', Expense::findOrFail($id));
+
         return response()->json($this->expenseService->getById($id));
     }
 
     /**
-     * @param Request $request
+     * @param StoreExpenseRequest $request
      * @return JsonResponse
      */
-    public function create(Request $request): JsonResponse
+    public function create(StoreExpenseRequest $request): JsonResponse
     {
-        $dto = ExpenseDTO::fromArray($request->only([
-            'reimbursement_request_id', 'category', 'description', 'expense_date',
-            'amount', 'receipt_number', 'notes',
-        ]));
+        $dto = ExpenseDTO::fromArray($request->validated());
 
         return response()->json($this->expenseService->create($dto), 201);
     }
 
     /**
      * @param int $id
-     * @param Request $request
+     * @param UpdateExpenseRequest $request
      * @return JsonResponse
      */
-    public function update(int $id, Request $request): JsonResponse
+    public function update(int $id, UpdateExpenseRequest $request): JsonResponse
     {
-        $dto = ExpenseDTO::fromArray($request->only([
-            'category', 'description', 'expense_date', 'amount', 'receipt_number', 'notes',
-        ]));
+        $dto = ExpenseDTO::fromArray($request->validated());
 
         return response()->json($this->expenseService->update($dto, $id));
     }
@@ -74,6 +72,8 @@ class ExpenseController extends Controller
      */
     public function delete(int $id): Response
     {
+        Gate::authorize('delete', Expense::findOrFail($id));
+
         $this->expenseService->delete($id);
 
         return response()->noContent();
